@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto'
 import exifr from 'exifr'
-import sharp, { type Sharp } from 'sharp'
+import sharp from 'sharp'
 import { isVideo, sniff } from '#shared/utils/limits'
+import { displays, openImage } from '../lib/display.mjs'
 
 export class BadImage extends Error {}
-const MAX_PIXELS = 120e6
 
 let running = 0
 const waiting: (() => void)[] = []
@@ -37,22 +37,13 @@ export const develop = (buf: Buffer) => slot(async () => {
   const mime = sniff(buf)
   if (!mime || isVideo(mime)) throw new BadImage('type')
   try {
-    let base: Sharp
-    if (mime === 'image/heic') {
-      const raw = await decodeHeic({ buffer: new Uint8Array(buf) }) // libheif tự xoay theo hướng chụp
-      if (raw.width * raw.height > MAX_PIXELS) throw new BadImage('pixels')
-      base = sharp(Buffer.from(raw.data.buffer, raw.data.byteOffset, raw.data.byteLength), { raw: { width: raw.width, height: raw.height, channels: 4 } }).removeAlpha()
-    }
-    else base = sharp(buf, { limitInputPixels: MAX_PIXELS }).rotate().flatten({ background: '#ffffff' })
-    const hi = await base.resize(2048, 2048, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 82 }).toBuffer({ resolveWithObject: true })
-    const [sm, tiny] = await Promise.all([
-      sharp(hi.data).resize(640, 640, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 70 }).toBuffer(),
-      sharp(hi.data).resize(12, 12, { fit: 'inside' }).webp({ quality: 40 }).toBuffer(),
-    ])
-    return { mime: mime as string, hi: hi.data, sm, width: hi.info.width, height: hi.info.height, blur: `data:image/webp;base64,${tiny.toString('base64')}`, sha256: createHash('sha256').update(buf).digest('hex') }
+    const { hi, sm, width, height } = await displays(await openImage(buf, mime))
+    const tiny = await sharp(hi).resize(12, 12, { fit: 'inside' }).webp({ quality: 40 }).toBuffer()
+    return { mime: mime as string, hi, sm, width, height, blur: `data:image/webp;base64,${tiny.toString('base64')}`, sha256: createHash('sha256').update(buf).digest('hex') }
   }
   catch (e) {
     if (e instanceof BadImage) throw e
+    if ((e as Error).message === 'pixels') throw new BadImage('pixels')
     console.error('[photo]', (e as Error).message)
     throw new BadImage('decode')
   }

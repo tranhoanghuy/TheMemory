@@ -89,7 +89,7 @@ async function bulk(body: Record<string, unknown>, only?: string[]) {
     if (!only) stop() // hoàn tác thì giữ nguyên những tấm đang chọn dở
     await renew(); return true
   }
-  catch (e) { notice.value?.show(say(e)); return false }
+  catch (e) { notice.value?.show(say(e)); await renew(); return false } // có thể đã đổi một phần
   finally { busy.value = false }
 }
 async function removeMany() {

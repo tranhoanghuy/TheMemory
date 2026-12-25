@@ -15,6 +15,7 @@
     "start": "node --env-file=.env .output/server/index.mjs",
     "start:local": "nuxt preview --port 4311 --dotenv .env.local",
     "backup": "node --env-file-if-exists=.env scripts/backup.mjs",
+    "restore": "node --env-file-if-exists=.env scripts/restore.mjs",
     "test:api": "node --env-file=.env.local tests/api.mjs"
   },
   "dependencies": {

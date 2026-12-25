@@ -1,4 +1,4 @@
-// Takeout, chia sẻ, tải toàn bộ kho, sao lưu, ngoại tuyến. Cần bản build ở 4311. Chạy: node --env-file=.env.local tests/them.mjs [thư mục ảnh chụp]
+// Takeout, chia sẻ, tải toàn bộ kho, ngoại tuyến. Sao lưu và khôi phục nằm ở khoi-phuc.mjs. Cần bản build ở 4311. Chạy: node --env-file=.env.local tests/them.mjs [thư mục ảnh chụp]
 import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -51,12 +51,6 @@ const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', {
 ok('ZIP một năm mở được, đủ mã kiểm', spawnSync('unzip', ['-t', zip], { encoding: 'utf8' }).stdout.includes('No errors'))
 ok('ảnh gốc y nguyên, xếp theo tháng', execFileSync('unzip', ['-p', zip, '2021/02/2021-02-10_IMG_1(1).jpg']).equals(readFileSync(join(A, 'IMG_1(1).jpg'))))
 ok('kèm ghi chú', JSON.parse(execFileSync('unzip', ['-p', zip, '2021/ghi-chu.json']))[0].ghi_chu[0].loi === 'Lạnh mà vui')
-
-/* Sao lưu */
-const to = join(tmp, 'sao'), run = (...a) => spawnSync(process.execPath, ['scripts/backup.mjs', to, ...a], { encoding: 'utf8', timeout: 60000 })
-const b1 = run(), b2 = run(), b3 = run('--verify'); ok('sao lưu, chạy lại không chép thừa, đối chiếu tốt', b1.status === 0 && b2.stdout.includes('Chép mới 0 tệp') && b3.status === 0, [b1.stdout, b1.stderr.slice(0, 500), b2.stdout, b3.stderr.slice(0, 300)])
-const one = execFileSync('find', [join(to, 'tep'), '-name', 'original'], { encoding: 'utf8' }).split('\n')[0], raw = readFileSync(one); raw[raw.length >> 1] ^= 255; writeFileSync(one, raw)
-const b4 = run('--verify'); ok('bản sao hỏng một byte thì phát hiện', b4.status === 1 && b4.stderr.includes('bị hỏng'), b4.stderr)
 
 /* Chia sẻ */
 await p.goto(`${U}/kho`); await p.locator('.tile').first().waitFor(); await btn(p, 'Chọn nhiều').click(); await p.locator('.tile').nth(0).click(); await p.locator('.tile').nth(1).click(); await btn(p, 'Chia sẻ').click()
