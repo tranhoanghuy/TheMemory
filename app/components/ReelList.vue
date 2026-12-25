@@ -14,7 +14,7 @@ defineEmits<{ open: [id: string] }>()
         <div>
           <h2>{{ longDate(m.date) }}</h2>
           <p>{{ m.place }}</p>
-          <p v-for="n in m.notes" :key="n.by" class="note"><span class="sr-only">{{ names[n.by] }} viết: </span>{{ n.text }}</p>
+          <div v-for="n in m.notes" :key="n.by" class="note"><h3>{{ names[n.by] }}</h3><p>{{ n.text }}</p></div>
         </div>
       </li>
     </ol>
@@ -28,6 +28,6 @@ li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap:
 button { display: block; width: 100%; padding: 0; border: 0; background-size: cover; cursor: pointer; justify-self: start; box-shadow: var(--lift-0); }
 img { width: 100%; height: 100%; object-fit: cover; }
 li h2 { font: var(--text-heading); letter-spacing: 0; }
-li .note { font: var(--text-note); color: var(--ink); margin-top: var(--s-3); }
+li .note { margin-top: var(--s-3); } li .note h3 { font: var(--text-label); } li .note p { font: var(--text-note); color: var(--ink); overflow-wrap: anywhere; }
 @media (max-width: 760px) { li { grid-template-columns: 1fr; gap: var(--s-3); } button { max-width: 100% !important; } }
 </style>
