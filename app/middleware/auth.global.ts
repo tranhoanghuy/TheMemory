@@ -1,5 +1,5 @@
 export default defineNuxtRouteMiddleware(async (to) => {
-  if (to.path === '/demo') return
+  if (['/demo', '/xem', '/offline'].includes(to.path)) return
   const me = useMe().value ?? await loadMe()
   const inside = me.signedIn && me.slot !== undefined
   if (to.path === '/invite') return

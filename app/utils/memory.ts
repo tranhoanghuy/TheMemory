@@ -9,6 +9,7 @@ export function longDate(iso: string | null) {
   return `${d} tháng ${m}, ${y}`
 }
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+export const sizeText = (n: number) => { const [v, u] = n >= 1e9 ? [n / 1e9, 'GB'] : n >= 1e6 || !n ? [n / 1e6, 'MB'] : [n / 1e3, 'KB']; return `${v.toLocaleString('vi-VN', { maximumFractionDigits: v < 10 ? 1 : 0 })} ${u}` }
 /** "77 ảnh, 3 video" */
 export const countOf = (r: Pick<ReelInfo, 'total' | 'videos'>) => r.videos ? [r.total - r.videos && `${r.total - r.videos} ảnh`, `${r.videos} video`].filter(Boolean).join(', ') : `${r.total} tấm`
 export const caption = (m: Memory) => [m.video && (m.video.seconds ? `Video ${clock(m.video.seconds)}` : 'Video'), longDate(m.date), m.place].filter(Boolean).join(', ')
@@ -39,9 +40,13 @@ export const messages: Record<string, string> = {
   too_big: 'Tệp quá lớn. Ảnh tối đa 25MB, video tối đa 500MB.',
   bad_type: 'Chỉ nhận ảnh JPG, PNG, WebP, HEIC và video MP4, MOV.',
   bad_video: 'Tệp video bị hỏng hoặc chưa quay xong.',
+  bad_zip: 'Tệp ZIP bị hỏng hoặc tải về chưa đủ. Tải lại từ Google rồi thử nhé.',
+  gone: 'Không đọc được tệp này nữa. Hãy chọn lại.',
   bad_image: 'Tệp ảnh bị hỏng, không đọc được.',
   duplicate: 'Tấm y hệt đang có trên kho rồi.',
   not_found: 'Không tìm thấy. Có thể tấm này đã bị xóa.',
+  empty_share: 'Những tấm này không còn trong kho nên chưa tạo được link.',
+  share_over: 'Link này đã hết hạn hoặc đã được thu hồi. Hãy xin link mới.',
   bad_letter: 'Thư cần có nội dung và một ngày mở từ ngày mai trở đi.',
   sealed: 'Thư này chưa tới ngày mở.',
   incomplete: 'Bản ghi chưa lên kho đủ. Hãy niêm phong lại.',

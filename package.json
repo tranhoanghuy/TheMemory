@@ -14,6 +14,7 @@
     "local:stop": "supabase stop && docker compose -f compose.local.yml stop",
     "start": "node --env-file=.env .output/server/index.mjs",
     "start:local": "nuxt preview --port 4311 --dotenv .env.local",
+    "backup": "node --env-file-if-exists=.env scripts/backup.mjs",
     "test:api": "node --env-file=.env.local tests/api.mjs"
   },
   "dependencies": {

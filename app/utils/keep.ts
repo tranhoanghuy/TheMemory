@@ -1,5 +1,7 @@
+import type { Hint } from './takeout'
+
 /** Giữ tệp đang tải trong IndexedDB, để đóng tab hay mất điện vẫn tải tiếp được */
-export interface Kept { key: string, who: string, file: File, at: number }
+export interface Kept { key: string, who: string, file: File, at: number, hint?: Hint }
 let db: Promise<IDBDatabase> | undefined
 const open = () => db ??= new Promise((ok, no) => {
   const r = indexedDB.open('uploads', 1)

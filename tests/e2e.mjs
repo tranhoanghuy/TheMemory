@@ -23,8 +23,8 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobil
 { // Mở đầu lần đầu
   const p = await page(D, '', false)
   await p.waitForTimeout(300); await shot(p, 'intro')
-  const t = Date.now(); await p.waitForSelector('.intro', { state: 'detached' })
-  ok('mở đầu dưới 2,5 giây', Date.now() - t < 2200)
+  await p.waitForSelector('.intro', { state: 'detached' })
+  const ms = Math.round(await p.evaluate(() => performance.now())); ok('mở đầu dưới 2,5 giây, tính cả tải trang', ms < 2500, ms)
   await p.waitForTimeout(700); ok('kính tự soi thử', (await lens(p)).on); await shot(p, 'demo')
   await p.context().close()
 }

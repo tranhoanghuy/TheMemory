@@ -36,6 +36,19 @@ Trang `/demo` chạy được ngay với ảnh mẫu, không cần cấu hình g
 
 Nên đặt thêm quy tắc vòng đời trong R2: hủy multipart upload dở dang sau 7 ngày.
 
+Tùy chọn: đặt `STORAGE_LIMIT_GB` trong `.env` cho đúng dung lượng bạn mua. Mặc định 200. Trang Cài đặt cảnh báo khi dùng tới 80%.
+
+## Sao lưu
+
+```sh
+npm run backup -- /duong/dan/o-cung-khac            # chép tệp mới, đối chiếu mã băm từng tệp
+npm run backup -- /duong/dan/o-cung-khac --verify   # đọc lại cả bản sao, tìm tệp hỏng hoặc thiếu
+```
+
+Đặt lịch chạy hằng tuần, và chạy `--verify` mỗi tháng. Lệnh báo lỗi (mã thoát 1) khi có tệp không khớp. Bản sao chỉ thêm, không xóa.
+
+Bản sao gồm tệp gốc trong `tep/` và toàn bộ dữ liệu dạng JSON trong `du-lieu/`, **kể cả nội dung thư chưa tới ngày mở**, nên hãy cất ở ổ đã mã hóa. Khôi phục phải làm tay: chép `tep/` ngược lên bucket với đúng tên, rồi nạp JSON vào database. Tài khoản đăng nhập không nằm trong bản sao này, nên cần thêm `npx supabase db dump`.
+
 ## Dữ liệu đi đâu
 
 - Trình duyệt gửi ảnh thẳng tới kho, từng phần 5MB, bằng link ký có hạn. Mất mạng hay đóng tab thì lần sau gửi tiếp phần còn thiếu.
@@ -55,6 +68,7 @@ node tests/app.mjs                                       # các việc chính tr
 node tests/kho.mjs                                       # Kho phim
 node tests/video.mjs                                     # thêm và phát video
 node --env-file=.env.local tests/thu.mjs                   # thư hẹn ngày
+node --env-file=.env.local tests/them.mjs                  # Takeout, chia sẻ, tải kho, sao lưu, ngoại tuyến
 URL=http://localhost:4311/demo node tests/e2e.mjs        # bàn sáng và kính lúp
 ```
 

@@ -32,7 +32,7 @@ async function photo(date, gps = [16.4637, 107.5909], big = false) {
 const btn = (p, name) => p.getByRole('button', { name, exact: true })
 const idle = p => p.waitForFunction(() => !/Đang tráng/.test(document.querySelector('.tray h2')?.textContent ?? 'Đang tráng'), null, { timeout: 120e3 })
 const mail = () => `t${randomBytes(6).toString('hex')}@example.com`
-const pick = (p, files) => p.locator('input[type=file]').setInputFiles(files)
+const pick = (p, files) => p.locator('input[type=file]').first().setInputFiles(files)
 
 const p = await open(D)
 ok('chưa đăng nhập thì về trang đăng nhập', p.url().endsWith('/login')); await shot(p, 'login')

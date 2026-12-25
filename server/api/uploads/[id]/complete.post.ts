@@ -1,8 +1,10 @@
 import { z } from 'zod'
 import type { UploadResult } from '#shared/types/api'
 
-/** Chỉ video mới cần: khung hình do trình duyệt chụp, và múi giờ vì MP4 ghi giờ UTC */
-const Body = z.object({ frames: z.array(z.string().max(600_000).regex(/^[A-Za-z0-9+/=]+$/)).max(3).optional(), tz: z.string().max(60).refine(v => { try { return !!new Intl.DateTimeFormat('vi', { timeZone: v }) } catch { return false } }).optional() })
+/** Khung hình do trình duyệt chụp (chỉ video), và múi giờ vì MP4 và Google ghi giờ UTC */
+const Body = z.object({ frames: z.array(z.string().max(600_000).regex(/^[A-Za-z0-9+/=]+$/)).max(3).optional(), tz: z.string().max(60).refine(v => { try { return !!new Intl.DateTimeFormat('vi', { timeZone: v }) } catch { return false } }).optional(),
+  /** Ngày, nơi chụp Google Photos ghi riêng; chỉ dùng khi chính tệp không có */
+  hint: z.object({ at: z.number().int().nullable(), lat: z.number().min(-90).max(90).nullable(), lng: z.number().min(-180).max(180).nullable() }).optional() })
 
 /** Ghép tệp, đọc ngày và nơi chốn, tạo bản hiển thị, xếp vào cuộn. Gọi lại nhiều lần vẫn an toàn. */
 export default defineEventHandler(async (event): Promise<UploadResult> => {
@@ -39,6 +41,9 @@ export default defineEventHandler(async (event): Promise<UploadResult> => {
       await drop()
       throw fail(422, e.message === 'type' ? 'bad_type' : video ? 'bad_video' : 'bad_image')
     }
+    const { hint, tz = 'Asia/Ho_Chi_Minh' } = b.data
+    if (!meta.takenAt && hint?.at && hint.at * 1000 > Date.UTC(1950, 0) && hint.at * 1000 < Date.now() + 48 * 3600e3) meta.takenAt = wall(hint.at * 1000, tz)
+    if (meta.lat === null && hint?.lat && hint.lng) { meta.lat = hint.lat; meta.lng = hint.lng }
     const place = meta.lat === null ? null : nearestPlace(meta.lat, meta.lng!)
     const hi = sizeKey(s.coupleId, row.id, 'hi'), sm = sizeKey(s.coupleId, row.id, 'sm')
     await Promise.all([putObject(hi, pic.hi, 'image/webp'), putObject(sm, pic.sm, 'image/webp')])

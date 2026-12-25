@@ -22,6 +22,7 @@ let lift = parseSpring('')
 
 const broken = ref(false)
 watch(index, () => { broken.value = false })
+watch(() => item.value?.id, () => { if (item.value && props.me !== undefined) void keepRecent(item.value, props.names) })
 const fitted = (m: Slide) => { const k = Math.min(box.w / m.w, box.h / m.h); return { w: m.w * k, h: m.h * k } }
 
 function measure() {
@@ -196,7 +197,7 @@ defineExpose({ open, close: () => close() })
       </section>
       <div class="info fade">
         <h2>{{ longDate(item.date) }}</h2>
-        <p class="where">{{ item.place ?? 'Chưa rõ nơi chụp' }}<template v-if="!item.notes.length">. Chưa ai viết gì cho tấm này.</template></p>
+        <p v-if="item.place || me !== undefined" class="where">{{ item.place ?? 'Chưa rõ nơi chụp' }}<template v-if="!item.notes.length">. Chưa ai viết gì cho tấm này.</template></p>
         <button v-if="me !== undefined" type="button" class="btn fix" @click="emit('edit', item)">Sửa ngày, nơi chụp</button>
         <p v-if="item.credit" class="credit">Ảnh mẫu: <a :href="item.credit.url" target="_blank" rel="noreferrer">{{ item.credit.author }}, Unsplash</a></p>
       </div>

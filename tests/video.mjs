@@ -28,7 +28,7 @@ const clip = async (w, h, src) => Buffer.from(await p.evaluate(async ([w, h, src
 const now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10).replaceAll('-', ':')
 const photo = async (i, d) => ({ name: `IMG_${i}.jpg`, mimeType: 'image/jpeg', buffer: await sharp(`public/samples/0${i}-sm.webp`).withExif({ IFD2: { DateTimeOriginal: d } }).jpeg().toBuffer() })
 const wide = await clip(960, 540, '/samples/01-hi.webp'), tall = await clip(540, 960, '/samples/10-hi.webp')
-await p.locator('input[type=file]').setInputFiles([await photo(2, `${now} 00:10:00`), await photo(3, `${now} 00:20:00`), await photo(5, `${now} 00:30:00`), { name: 'doc.mp4', mimeType: 'video/mp4', buffer: tall }, { name: 'ngang.mp4', mimeType: 'video/mp4', buffer: wide }, { name: 'hong.mp4', mimeType: 'video/mp4', buffer: wide.subarray(0, 60) }])
+await p.locator('input[type=file]').first().setInputFiles([await photo(2, `${now} 00:10:00`), await photo(3, `${now} 00:20:00`), await photo(5, `${now} 00:30:00`), { name: 'doc.mp4', mimeType: 'video/mp4', buffer: tall }, { name: 'ngang.mp4', mimeType: 'video/mp4', buffer: wide }, { name: 'hong.mp4', mimeType: 'video/mp4', buffer: wide.subarray(0, 60) }])
 await p.waitForFunction(() => /^Đã thêm/.test(document.querySelector('.tray h2')?.textContent ?? ''), null, { timeout: 60e3 }); await p.waitForTimeout(1200)
 const tray = await p.locator('.tray').innerText(); ok('nhận video, tệp hỏng báo riêng', tray.includes('Đã thêm 5 tấm') && tray.includes('Tệp video bị hỏng'), tray); await shot(p, 'v-khay'); await btn(p, 'Dọn khay').click()
 ok('video và ảnh cùng một cuộn', /3 ảnh, 2 video/.test(await p.locator('.title p').innerText()), await p.locator('.title p').innerText()); await p.waitForTimeout(500); await shot(p, 'v-ban')

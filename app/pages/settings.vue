@@ -1,9 +1,18 @@
 <script setup lang="ts">
+import type { UploadGate } from '#components'
+import type { ShareInfo, Usage } from '#shared/types/api'
+
 useHead({ title: 'Cài đặt' })
 const { theme, toggle } = useLight()
 const me = useMe(), up = useUploads()
 const link = ref(''), error = ref(''), copied = ref(false), busy = ref(false)
 const partner = computed(() => me.value?.people?.find(p => p.slot !== me.value?.slot))
+const gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
+const api = useApi()
+const { data: use, refresh: reuse } = await useAsyncData('usage', () => api<Usage>('/api/export')), { data: links, refresh: relink } = await useAsyncData('shares', () => api<ShareInfo[]>('/api/shares'))
+const full = computed(() => use.value ? (use.value.photo + use.value.video) / use.value.limit : 0), trouble = ref('')
+watch(up.active, (n) => { if (!n) void reuse() })
+async function revoke(id: string) { trouble.value = ''; try { await $fetch(`/api/shares/${id}`, { method: 'DELETE' }) } catch (e) { trouble.value = say(e) } await relink() }
 async function invite() {
   busy.value = true; error.value = ''
   try { link.value = `${location.origin}/invite#${(await $fetch<{ token: string }>('/api/invite', { method: 'POST', body: {} })).token}` }
@@ -37,6 +46,28 @@ async function out() {
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </section>
     <section>
+      <h2>Nhập từ Google Photos</h2>
+      <p>Vào takeout.google.com, chọn riêng Google Photos rồi tải các tệp ZIP về. Chọn tất cả tệp ZIP cùng lúc, không cần giải nén. Ngày và nơi chụp lấy cả từ dữ liệu Google kèm theo. Đóng web giữa chừng thì chọn lại, tấm nào đã có sẽ tự được bỏ qua.</p>
+      <div class="row"><button type="button" class="btn main" @click="gate?.pick()">Chọn tệp ZIP</button><button type="button" class="btn" @click="gate?.pickFolder()">Chọn thư mục</button></div>
+    </section>
+    <section v-if="use">
+      <h2>Dung lượng</h2>
+      <p>Bản gốc đang chiếm {{ sizeText(use.photo + use.video) }} trong {{ sizeText(use.limit) }}: ảnh {{ sizeText(use.photo) }}, video {{ sizeText(use.video) }}.</p>
+      <div class="bar" role="img" :aria-label="`Đã dùng ${Math.round(full * 100)}%`"><i :style="{ width: `${Math.min(100, use.photo / use.limit * 100)}%` }" /><i class="v" :style="{ width: `${Math.min(100, use.video / use.limit * 100)}%` }" /></div>
+      <p v-if="full >= .8" class="error" role="alert">Kho đã đầy {{ Math.round(full * 100) }}%. Nâng dung lượng, hoặc dọn bớt thùng rác.</p>
+      <template v-if="use.years.length">
+        <h3>Tải toàn bộ kho về máy</h3>
+        <p>Mỗi năm một tệp ZIP, xếp theo tháng, gồm bản gốc và ghi chú. Tải xong hãy mở thử trước khi cất.</p>
+        <ul class="lines"><li v-for="y in use.years" :key="y.year ?? 0"><span>{{ y.year ?? 'Chưa rõ ngày' }}<small>{{ y.total }} tấm, {{ sizeText(y.bytes) }}</small></span><a class="btn" :href="`/api/export/${y.year ?? 'chua-ro-ngay'}`" download>Tải {{ y.year ? `năm ${y.year}` : 'phần này' }}</a></li></ul>
+      </template>
+    </section>
+    <section>
+      <h2>Link đang chia sẻ</h2>
+      <p v-if="!links?.length">Chưa có link nào. Trong Kho phim, chọn vài tấm rồi bấm Chia sẻ.</p>
+      <ul v-else class="lines"><li v-for="l in links" :key="l.id"><span>{{ l.title }}<small>{{ l.total }} tấm, còn {{ l.days }} ngày</small></span><button type="button" class="btn" :aria-label="`Thu hồi link ${l.title}`" @click="revoke(l.id)">Thu hồi</button></li></ul>
+      <p v-if="trouble" class="error" role="alert">{{ trouble }}</p>
+    </section>
+    <section>
       <h2>Ánh sáng</h2>
       <p>{{ theme === 'dark' ? 'Đang ở phòng tối, dịu mắt buổi đêm.' : 'Đèn bàn đang bật.' }}</p>
       <button type="button" class="btn" @click="toggle">{{ theme === 'dark' ? 'Bật đèn bàn' : 'Vào phòng tối' }}</button>
@@ -46,12 +77,15 @@ async function out() {
       <p>{{ me?.email }}</p>
       <button type="button" class="btn" @click="out">Đăng xuất</button>
     </section>
+    <UploadGate ref="gate" /><UploadTray @see="navigateTo({ path: '/', query: { cuon: $event } })" />
   </main>
 </template>
 
 <style scoped>
 .set { min-height: 100dvh; background: var(--table-light), var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) 60px; }
-h1 { margin: 32px 0 8px; } section { max-width: 640px; padding: 24px 0; border-top: 1px solid var(--rule); } h1 + section { border: 0; }
-h2 { font: var(--text-heading); letter-spacing: 0; } section p { margin: 6px 0 16px; overflow-wrap: anywhere; }
+h1 { margin: 32px 0 8px; } section:not(.tray) { max-width: 640px; padding: 24px 0; border-top: 1px solid var(--rule); } h1 + section:not(.tray) { border: 0; }
+h2 { font: var(--text-heading); letter-spacing: 0; } section:not(.tray) p { margin: 6px 0 16px; overflow-wrap: anywhere; }
+.lines { list-style: none; padding: 0; } .lines li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); } .lines span { overflow-wrap: anywhere; } .lines small { display: block; font: var(--text-small); color: var(--ink-soft); } h3 { font: var(--text-label); margin-top: 20px; }
+.bar { display: flex; height: 14px; background: var(--glass-dim); border: 1px solid var(--rule-control); } .bar i { background: var(--ink); } .bar .v { background: var(--wax); }
 .row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 240px; }
 </style>

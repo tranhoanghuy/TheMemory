@@ -5,7 +5,7 @@ import sharp from 'sharp'
 const ISO6709 = /([+-]\d{2}(?:\.\d+)?)([+-]\d{3}(?:\.\d+)?)/
 
 /** Giờ treo tường ở múi giờ tz của một thời điểm UTC */
-const wall = (ms: number, tz: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: tz, dateStyle: 'short', timeStyle: 'medium' }).format(ms).replace(' ', 'T')
+export const wall = (ms: number, tz: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: tz, dateStyle: 'short', timeStyle: 'medium' }).format(ms).replace(' ', 'T')
 
 /** Đọc thời điểm, vị trí, thời lượng từ hộp moov của MP4/MOV */
 export function readMoov(moov: Buffer, tz: string) {

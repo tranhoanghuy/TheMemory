@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MemoryEdit, PhotoViewer, ReelSection, SheetDialog, UndoNotice, UploadGate } from '#components'
+import type { MemoryEdit, PhotoViewer, ReelSection, ShareSheet, SheetDialog, UndoNotice, UploadGate } from '#components'
 import type { Memory, ReelInfo } from '#shared/types/api'
 
 useHead({ title: 'Kho phim' })
@@ -7,7 +7,7 @@ const route = useRoute(), router = useRouter(), api = useApi(), me = useMe()
 const { arrivals } = useUploads()
 const viewer = useTemplateRef<InstanceType<typeof PhotoViewer>>('viewer'), edit = useTemplateRef<InstanceType<typeof MemoryEdit>>('edit')
 const notice = useTemplateRef<InstanceType<typeof UndoNotice>>('notice'), gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
-const moveSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('moveSheet'), placeSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('placeSheet')
+const moveSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('moveSheet'), placeSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('placeSheet'), shareSheet = useTemplateRef<InstanceType<typeof ShareSheet>>('shareSheet')
 const sections = new Map<string, InstanceType<typeof ReelSection>>()
 function keepSection(id: string, el: unknown) { if (el) sections.set(id, el as InstanceType<typeof ReelSection>); else sections.delete(id) }
 const names = computed(() => [0, 1].map(s => me.value?.people?.find(p => p.slot === s)?.name ?? 'Người ấy'))
@@ -95,6 +95,10 @@ async function removeMany() {
 const title = ref(''), place = ref('')
 async function move(reel?: string) { if (await bulk({ do: 'move', ...(reel ? { reel } : { title: title.value }) })) { moveSheet.value?.close(); title.value = ''; notice.value?.show('Đã chuyển cuộn') } }
 async function setPlace() { if (await bulk({ do: 'place', place: place.value })) { placeSheet.value?.close(); place.value = ''; notice.value?.show('Đã sửa nơi chụp') } }
+function share() {
+  if (picked.value.size > 500) return notice.value?.show('Mỗi link chia sẻ được tối đa 500 tấm. Bỏ bớt rồi thử lại.')
+  shareSheet.value?.open([...picked.value])
+}
 async function download() {
   const ids = [...picked.value]
   if (ids.length > 30) return notice.value?.show('Mỗi lần tải được tối đa 30 tấm. Bỏ bớt rồi thử lại.')
@@ -180,6 +184,7 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="moveSheet?.open()">Chuyển cuộn</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="placeSheet?.open()">Sửa nơi chụp</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="download">Tải ảnh gốc</button>
+      <button type="button" class="btn" :disabled="!picked.size || busy" @click="share">Chia sẻ</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="removeMany">Xóa {{ picked.size || '' }} tấm</button>
       <button type="button" class="btn" @click="stop">Thôi chọn</button>
     </div>
@@ -194,7 +199,7 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
     </SheetDialog>
     <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @lifted="lifted = $event" @closed="closed" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
-    <UploadGate ref="gate" /><UploadTray @see="router.push({ path: '/', query: { cuon: $event } })" /><UndoNotice ref="notice" />
+    <UploadGate ref="gate" /><UploadTray @see="router.push({ path: '/', query: { cuon: $event } })" /><UndoNotice ref="notice" /><ShareSheet ref="shareSheet" />
   </main>
 </template>
 

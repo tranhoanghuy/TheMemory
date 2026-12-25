@@ -14,7 +14,8 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: 'vi' },
       viewport: 'width=device-width, initial-scale=1, viewport-fit=cover',
       script: [{ innerHTML: boot, tagPosition: 'head' }],
-      meta: [{ name: 'robots', content: 'noindex, nofollow' }],
+      meta: [{ name: 'robots', content: 'noindex, nofollow' }, { name: 'theme-color', content: '#EDF1F0' }],
+      link: [{ rel: 'manifest', href: '/manifest.webmanifest' }, { rel: 'icon', type: 'image/png', href: '/icon-192.png' }, { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
     },
   },
 })

@@ -12,8 +12,13 @@ class Stop extends Error {}
 
 const PARALLEL = 3
 const jobs = ref<Job[]>([])
-const files = new Map<string, File>()
+const files = new Map<string, Item>()
+/** Quá mức này thì không chép tệp vào trình duyệt; mở lại web thì chọn lại, tấm đã xong tự được bỏ qua */
+const KEEP = 300
+const paused = ref(false)
 const live = new Map<string, AbortController>()
+/** Số ZIP, thư mục đang đọc mục lục, và số tệp trong đó không phải ảnh hay video */
+const reading = ref(0), skipped = ref(0)
 const arrivals = ref(0) // tăng mỗi khi có tấm mới vào kho
 const keepAwake = ref(false)
 let lock: WakeLockSentinel | null = null
@@ -40,7 +45,7 @@ function setup() {
   document.addEventListener('visibilitychange', () => { void awake(); pump() })
 }
 
-async function preview(file: File) {
+async function preview(file: Blob) {
   try {
     const b = await createImageBitmap(file, { resizeWidth: 360, resizeQuality: 'medium' }), c = document.createElement('canvas')
     c.width = b.width; c.height = b.height
@@ -51,7 +56,7 @@ async function preview(file: File) {
   catch { return null } // HEIC trên máy không đọc được: hiện khung phim chưa tráng
 }
 /** Ba khung hình rải đều trong video. Máy không giải mã được thì trả về rỗng, video vẫn vào kho. */
-async function videoFrames(file: File): Promise<string[]> {
+async function videoFrames(file: Blob): Promise<string[]> {
   const v = document.createElement('video'), src = URL.createObjectURL(file), out: string[] = []
   const wait = (ev: string) => new Promise<void>((ok, no) => { const t = setTimeout(() => no(new Error('slow')), 8000); v.addEventListener(ev, () => { clearTimeout(t); ok() }, { once: true }); v.addEventListener('error', () => { clearTimeout(t); no(new Error('decode')) }, { once: true }) })
   try {
@@ -70,7 +75,7 @@ async function videoFrames(file: File): Promise<string[]> {
   finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(src) }
   return out
 }
-async function sha256(file: File) {
+async function sha256(file: Blob) {
   if (!crypto.subtle) return undefined // chỉ có trên HTTPS và localhost; máy chủ vẫn tự kiểm tra trùng
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))].map(v => v.toString(16).padStart(2, '0')).join('')
 }
@@ -92,8 +97,8 @@ const rest = (ms: number, signal: AbortSignal) => new Promise<void>((ok) => {
   addEventListener('online', go); signal.addEventListener('abort', go)
 })
 
-async function send(j: Job, file: File, hash: string | undefined, frames: string[] | undefined, signal: AbortSignal): Promise<UploadResult | DuplicateTicket> {
-  const t = await $fetch<UploadTicket | DuplicateTicket>('/api/uploads', { method: 'POST', body: { name: file.name || 'anh', size: file.size, key: hash ?? j.key, sha256: hash }, signal, retry: 0 })
+async function send(j: Job, file: Blob, hash: string | undefined, extra: { frames?: string[], hint?: Hint }, signal: AbortSignal): Promise<UploadResult | DuplicateTicket> {
+  const t = await $fetch<UploadTicket | DuplicateTicket>('/api/uploads', { method: 'POST', body: { name: j.name.slice(-255), size: file.size, key: hash ?? j.key, sha256: hash }, signal, retry: 0 })
   if (t.duplicateOf !== undefined) return t
   j.id = t.id
   const count = Math.ceil(file.size / t.partSize), size = (n: number) => Math.min(t.partSize, file.size - (n - 1) * t.partSize)
@@ -106,24 +111,29 @@ async function send(j: Job, file: File, hash: string | undefined, frames: string
     base += size(n); j.sent = j.safe = base
   }
   j.state = 'developing'
-  return $fetch<UploadResult>(`/api/uploads/${t.id}/complete`, { method: 'POST', body: frames ? { frames, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}, signal, retry: 0 })
+  return $fetch<UploadResult>(`/api/uploads/${t.id}/complete`, { method: 'POST', body: { ...extra, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, signal, retry: 0 })
 }
 
 async function work(j: Job) {
-  const file = files.get(j.key)!, stop = new AbortController(), signal = stop.signal
+  const item = files.get(j.key)!, stop = new AbortController(), signal = stop.signal
   live.set(j.key, stop)
   try {
+    if (item.size > MAX_VIDEO) throw new Stop('too_big') // xem trước khi lấy ra khỏi ZIP
+    let file: Blob
+    try { file = await item.get() } catch { throw new Stop('gone') }
     const head = new Uint8Array(await file.slice(0, 16).arrayBuffer())
     const mime = sniff(head), video = isVideo(mime)
     if (!mime) throw new Stop('bad_type')
     if (file.size > (video ? MAX_VIDEO : MAX_IMAGE)) throw new Stop('too_big')
+    file = file.slice(0, file.size, mime)
+    const hint = await item.hint?.().catch(() => undefined)
     const frames = video ? await videoFrames(file) : undefined
     j.preview ??= video ? frames![0] ? `data:image/jpeg;base64,${frames![0]}` : null : await preview(file)
     const hash = file.size > MAX_IMAGE ? undefined : await sha256(file) // tệp lớn thì để máy chủ băm, khỏi đọc cả vào bộ nhớ
     for (let tries = 0; ; tries++) {
       try {
         if (!navigator.onLine) throw new Error('offline')
-        const r = await send(j, file, hash, frames, signal)
+        const r = await send(j, file, hash, { frames, hint }, signal)
         if (r.duplicateOf !== undefined || !('memory' in r)) { j.state = 'duplicate'; j.id = r.duplicateOf ?? null }
         else { j.state = 'done'; j.id = r.memory!.id; j.reelId = r.reelId ?? null; arrivals.value++ }
         break
@@ -140,6 +150,7 @@ async function work(j: Job) {
       }
     }
     await forgetFile(j.key); files.delete(j.key)
+    if (jobs.value.length > KEEP && j.preview) { URL.revokeObjectURL(j.preview); j.preview = null } // hàng nghìn tấm thì không giữ hình nhỏ
   }
   catch (e) {
     const code = e instanceof Stop ? e.message : 'unknown'
@@ -152,7 +163,7 @@ async function work(j: Job) {
 }
 function pump() {
   void awake()
-  while (live.size < PARALLEL) {
+  while (!paused.value && live.size < PARALLEL) {
     const j = jobs.value.find(v => v.state === 'waiting' && !live.has(v.key))
     if (!j) return
     j.state = 'sending'
@@ -161,31 +172,44 @@ function pump() {
 }
 
 export function useUploads() {
-  const push = (file: File, key: string) => {
+  const push = (item: Item) => {
+    const key = item.key
     const old = jobs.value.find(j => j.key === key)
     if (old && (open_(old) || old.state === 'done')) return
     if (old) jobs.value.splice(jobs.value.indexOf(old), 1)
-    files.set(key, file)
-    jobs.value.push({ key, name: file.name || 'Ảnh vừa dán', size: file.size || 1, state: 'waiting', sent: 0, safe: 0, preview: null, error: null, canRetry: true, id: null, reelId: null })
+    files.set(key, item)
+    jobs.value.push({ key, name: item.name || 'Ảnh vừa dán', size: item.size || 1, state: 'waiting', sent: 0, safe: 0, preview: null, error: null, canRetry: true, id: null, reelId: null })
   }
   return {
-    jobs, active, arrivals, keepAwake,
-    add(list: Iterable<File>) {
+    jobs, active, arrivals, keepAwake, paused, reading, skipped,
+    async add(list: Iterable<File | Loose>) {
       setup()
       const who = useMe().value?.email ?? ''
-      for (const file of list) {
-        const key = `${file.name}|${file.size}|${file.lastModified}`
-        push(file, key)
-        void keepFile({ key, who, file, at: Date.now() })
+      reading.value++
+      try {
+        const got = await gather([...list].map(f => f instanceof File ? { file: f, path: f.webkitRelativePath || f.name } : f))
+        for (const i of got.items) push(i)
+        for (const f of got.broken) jobs.value.push({ key: `zip|${f.name}|${f.size}|${Date.now()}`, name: f.name, size: f.size || 1, state: 'failed', sent: 0, safe: 0, preview: null, error: messages.bad_zip!, canRetry: false, id: null, reelId: null })
+        skipped.value += got.skipped
+        const loose = got.items.filter(i => i.file)
+        if (loose.length <= KEEP) for (const i of loose) void (async () => { const hint = await i.hint?.().catch(() => undefined); if (files.has(i.key)) await keepFile({ key: i.key, who, file: i.file!, at: Date.now(), hint }) })()
       }
+      finally { reading.value-- }
       pump()
     },
+    /** Tấm đang gửi dở quay về hàng chờ; phần đã lên kho không phải gửi lại */
+    pause() {
+      paused.value = true
+      for (const j of jobs.value) if (live.has(j.key)) { j.state = 'waiting'; j.sent = j.safe; live.get(j.key)!.abort() }
+    },
+    resume() { paused.value = false; pump() },
+    retryAll() { for (const j of jobs.value) if (j.state === 'failed' && j.canRetry) { j.state = 'waiting'; j.error = null } pump() },
     /** Mở lại web: tải tiếp những tệp còn dở của đúng người này */
     async restore() {
       setup()
       const who = useMe().value?.email
       for (const k of await keptFiles()) {
-        if (k.who === who) push(k.file, k.key)
+        if (k.who === who) push({ key: k.key, name: k.file.name, path: k.file.name, size: k.file.size, file: k.file, get: async () => k.file, hint: k.hint && (async () => k.hint) })
         else await forgetFile(k.key)
       }
       pump()
@@ -202,12 +226,12 @@ export function useUploads() {
     },
     clear() {
       for (const j of jobs.value) if (!open_(j) && j.preview) URL.revokeObjectURL(j.preview)
-      jobs.value = jobs.value.filter(open_)
+      jobs.value = jobs.value.filter(open_); skipped.value = 0
     },
     async stopAll() {
       for (const c of live.values()) c.abort()
-      jobs.value = []; files.clear()
-      await forgetAll()
+      jobs.value = []; files.clear(); paused.value = false
+      await Promise.all([forgetAll(), forgetRecent()])
     },
   }
 }

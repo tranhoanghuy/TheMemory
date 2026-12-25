@@ -32,7 +32,7 @@ await p.getByText('Tấm đầu tiên của hai đứa').waitFor(); await p.goto
 const files = []
 for (let d = 1; d <= 4; d++) for (let i = 0; i < 20; i++) files.push(await photo(`2025:06:0${d} ${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? 30 : 10}:00`, 16.4637, 107.5909))
 for (let i = 0; i < 9; i++) files.push(await photo(`2024:12:2${i % 3} 10:0${i}:00`, 11.9404, 108.4583))
-await p.waitForLoadState('networkidle'); await p.locator('input[type=file]').setInputFiles(files.sort(() => Math.random() - 0.5))
+await p.waitForLoadState('networkidle'); await p.locator('input[type=file]').first().setInputFiles(files.sort(() => Math.random() - 0.5))
 await p.waitForFunction(() => /^Đã thêm 89/.test(document.querySelector('.tray h2')?.textContent ?? ''), null, { timeout: 120e3 }); await btn(p, 'Dọn khay').click()
 await p.waitForFunction(() => /80 tấm/.test(document.querySelector('.rolls section')?.textContent ?? '')); await p.waitForTimeout(1200)
 ok('89 tấm lên lộn xộn thành đúng 2 cuộn', await p.locator('.rolls section').count() === 2, await p.locator('.head').allInnerTexts()); await shot(p, 'kho')

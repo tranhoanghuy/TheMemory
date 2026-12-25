@@ -1,3 +1,5 @@
+import { get as httpGet, type IncomingMessage } from 'node:http'
+import { get as httpsGet } from 'node:https'
 import { AwsClient } from 'aws4fetch'
 
 /** Kho tệp theo giao thức S3: Cloudflare R2 khi chạy thật, VersityGW khi chạy trên máy */
@@ -57,10 +59,19 @@ export async function signDownload(key: string, name: string) {
   return (await aws().sign(url(key, { 'X-Amz-Expires': '300', 'response-content-disposition': disposition }), { method: 'GET', aws: { signQuery: true } })).url
 }
 export const getRange = async (key: string, from: number, to: number) => Buffer.from(await (await call(key, { headers: { range: `bytes=${from}-${to}` } })).arrayBuffer())
-export const getStream = async (key: string) => (await call(key)).body as unknown as AsyncIterable<Uint8Array>
+/** Đọc tệp lớn theo dòng. Không dùng fetch: trên Node 22 nó có thể làm sập tiến trình khi bên nhận chậm hơn kho. */
+export async function getStream(key: string): Promise<AsyncIterable<Uint8Array>> {
+  const link = await signBrief(key)
+  return new Promise((ok, no) => {
+    const got = (r: IncomingMessage) => { if (r.statusCode === 200) ok(r); else { r.resume(); no(Object.assign(new Error('s3'), { status: r.statusCode })) } }
+    ;(link.startsWith('https:') ? httpsGet : httpGet)(link, got).on('error', no)
+  })
+}
 /** Link phát video: tệp gốc lưu không kèm loại, nên nêu rõ để Safari chịu phát */
 export const signMedia = (key: string, mime: string) => signFloored(key, { 'response-content-type': mime })
 export const signVideo = (key: string) => signMedia(key, 'video/mp4')
 export const signPut = async (key: string) => (await aws().sign(url(key, { 'X-Amz-Expires': '3600' }), { method: 'PUT', aws: { signQuery: true } })).url
+/** Link xem một giờ cho người ngoài: thu hồi xong thì ảnh cũng sớm hết xem được */
+export const signBrief = async (key: string) => (await aws().sign(url(key, { 'X-Amz-Expires': '3600' }), { method: 'GET', aws: { signQuery: true } })).url
 /** Số byte đang có trên kho; chưa có tệp thì là 0 */
 export const sizeOf = (key: string) => call(key, { method: 'HEAD' }).then(r => Number(r.headers.get('content-length')), (e) => { if (e.status === 404) return 0; throw e })
