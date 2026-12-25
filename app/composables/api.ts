@@ -25,6 +25,8 @@ export function useApi() {
 /** Người đang dùng máy này */
 export const useMe = () => useState<Me | null>('me', () => null)
 export const useProblem = () => useState<string | null>('problem', () => null)
+/** Hỏi lại số thư, ngày quen nhau. Hỏng thì giữ số cũ. */
+export async function refreshMe() { try { useMe().value = await $fetch<Me>('/api/me') } catch { /* lần sau hỏi lại */ } }
 export async function loadMe() {
   const me = useMe(), problem = useProblem()
   try { me.value = await useApi()<Me>('/api/me'); problem.value = null }

@@ -2,7 +2,7 @@
 import { animate, motionValue } from 'motion-v'
 import type { LensSlide, LoupeGL } from '~/utils/loupe-gl'
 
-const props = defineProps<{ items: Slide[], storeKey: string, inset?: number, phone?: boolean, title: string, subtitle: string, hidden: string | null, arranging: boolean, theme: 'light' | 'dark', quiet: boolean, waiting?: boolean }>()
+const props = defineProps<{ items: Slide[], storeKey: string, inset?: number, phone?: boolean, title: string, subtitle: string, together?: string, hidden: string | null, arranging: boolean, theme: 'light' | 'dark', quiet: boolean, waiting?: boolean }>()
 const emit = defineEmits<{ open: [id: string], zoom: [z: number], soi: [] }>()
 
 const root = useTemplateRef<HTMLElement>('root')
@@ -14,7 +14,7 @@ const lensWorld = useTemplateRef<HTMLElement>('lensWorld')
 const mm = ref(props.phone ? 3.3 : 4)
 const cols = ref(props.phone ? 2 : props.items.length <= 8 ? 4 : 6)
 // Bày sẵn từ máy chủ, để mạng chậm vẫn thấy tên cuộn và phim trong lúc chờ mã chạy
-const layout = shallowRef<Layout>(layoutReel(props.items.length, cols.value, mm.value, props.phone ? props.subtitle.split('\n').length : 1))
+const layout = shallowRef<Layout>(layoutReel(props.items.length, cols.value, mm.value, (props.phone ? props.subtitle.split('\n').length : 1) + (props.together ? 1 : 0)))
 const spots = ref<Spot[]>(layout.value.spots.map(s => ({ ...s })))
 const inView = ref(new Set(props.items.slice(0, props.phone ? 6 : 16).keys()))
 const ready = ref(false)
@@ -27,7 +27,7 @@ const heading = computed(() => {
 })
 /** Điện thoại: khung mỏng, chữ ngắn mà to, dòng phụ tách làm hai */
 const big = computed(() => cols.value === 2)
-const lines = computed(() => big.value ? props.subtitle.split('\n') : [props.subtitle.replace('\n', ', ')])
+const lines = computed(() => [...big.value ? props.subtitle.split('\n') : [props.subtitle.replace('\n', ', ')], ...props.together ? [props.together] : []])
 const half = computed(() => MOUNT * mm.value / 2)
 const pad = () => view.w < 760 ? { top: 60 + (props.inset ?? 0), bottom: (props.arranging ? 76 : 16) + view.nav, side: 4 } : { top: 76 + (props.inset ?? 0), bottom: 20, side: 24 }
 /** Chạy ngay khi HTML tới, trước Vue: đặt bàn đúng chỗ như home() rồi cho hiện. Bàn đã xếp tay hoặc cỡ màn hình khác dự đoán thì để Vue bày. */

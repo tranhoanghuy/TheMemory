@@ -1,12 +1,14 @@
 <script setup lang="ts">
 // Thanh điều hướng trong tầm ngón cái, chỉ có trên điện thoại
 defineEmits<{ add: [] }>()
+const back = () => { if (document.visibilityState === 'visible') void refreshMe() } // để máy qua đêm, sáng ra có thể đã có thư tới ngày
+onMounted(() => document.addEventListener('visibilitychange', back)); onBeforeUnmount(() => document.removeEventListener('visibilitychange', back))
 </script>
 
 <template>
   <nav class="phone-nav" aria-label="Điều hướng chính">
     <NuxtLink to="/">Bàn sáng</NuxtLink><NuxtLink to="/kho">Kho phim</NuxtLink>
-    <button type="button" :class="{ red: ['/', '/kho'].includes($route.path) }" @click="$emit('add')">Thêm ảnh</button><NuxtLink to="/thu">Thư</NuxtLink>
+    <button type="button" :class="{ red: ['/', '/kho'].includes($route.path) }" @click="$emit('add')">Thêm ảnh</button><NuxtLink to="/thu"><span>Thư<LetterDue short /></span></NuxtLink>
   </nav>
 </template>
 
