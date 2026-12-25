@@ -258,7 +258,7 @@ export class LoupeGL {
         c.font = `500 ${(s.big ? 3.2 : 2.8) * k}px Archivo, sans-serif`
         c.fillText(s.tag, (s.big ? 2.4 : 4) * k, (s.big ? 50 - (50 - s.win.h) / 4 + 1.1 : 46.3) * k)
         if (s.tag) c.textAlign = 'right'
-        c.font = `500 ${1.7 * k}px Archivo, sans-serif`
+        c.font = `500 ${2.5 * k}px Archivo, sans-serif`
         c.fillText(s.caption, (s.tag ? 46 : 4) * k, 46.3 * k, 32 * k)
         c.textAlign = 'right'
         c.font = `600 ${2.4 * k}px Archivo, sans-serif`

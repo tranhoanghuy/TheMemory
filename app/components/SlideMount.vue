@@ -32,7 +32,7 @@ const win = computed(() => windowOf(props.item.w, props.item.h, props.big))
 [data-text]::before { content: attr(data-text); }
 .no, .tiny { position: absolute; line-height: 1; font-family: var(--font-ui); }
 .no { top: calc(3.3 * var(--mm)); right: calc(4 * var(--mm)); font-size: calc(2.4 * var(--mm)); font-weight: 600; }
-.tiny { bottom: calc(3.3 * var(--mm)); left: calc(4 * var(--mm)); font-size: calc(1.7 * var(--mm)); font-weight: 500; white-space: nowrap; }
+.tiny { bottom: calc(3.3 * var(--mm)); left: calc(4 * var(--mm)); font-size: calc(2.5 * var(--mm)); font-weight: 500; white-space: nowrap; }
 .tag { font-size: calc(2.8 * var(--mm)); } .tag.big { left: calc(2.4 * var(--mm)); font-size: calc(3.2 * var(--mm)); }
-.aside { left: auto; right: calc(4 * var(--mm)); max-width: calc(32 * var(--mm)); overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
+.aside { left: auto; right: calc(4 * var(--mm)); max-width: calc(31 * var(--mm)); overflow: hidden; text-overflow: ellipsis; line-height: 1.3; }
 </style>

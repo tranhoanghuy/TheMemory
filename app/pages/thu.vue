@@ -21,7 +21,7 @@ const unsaved = computed(() => !!tape.value || text.value.trim() !== kept.value.
 const asker = useTemplateRef<InstanceType<typeof AskDialog>>('asker'), rec = useTemplateRef<InstanceType<typeof LetterRecorder>>('rec')
 const onAir = () => { if (rec.value?.busy) error.value = kind.value === 'video' ? 'Đang quay. Dừng quay trước đã.' : 'Đang ghi. Dừng ghi trước đã.'; return !!rec.value?.busy }
 async function turn(k: typeof kind.value) {
-  if (k === kind.value || onAir() || (tape.value && !await asker.value?.ask({ title: 'Bỏ bản vừa ghi?', text: 'Bản này chưa niêm phong. Đổi cách làm thư thì nó mất hẳn.', yes: 'Bỏ bản này', no: 'Giữ lại' }))) return
+  if (k === kind.value || onAir() || (tape.value && !await asker.value?.ask({ title: 'Bỏ bản vừa ghi?', text: 'Bản này chưa niêm phong. Đổi cách làm thư thì nó mất hẳn.', yes: 'Bỏ bản này', no: 'Giữ lại', risk: true }))) return
   tape.value = null; kind.value = k; error.value = ''
 }
 async function keepDraft() {
@@ -93,14 +93,13 @@ async function read(l: LetterInfo) {
 </script>
 
 <template>
-  <main class="post">
-    <nav aria-label="Trang" class="desk-only"><NuxtLink to="/" class="btn">Bàn sáng</NuxtLink><NuxtLink to="/kho" class="btn">Kho phim</NuxtLink></nav>
+  <main class="post page">
     <div class="mast"><h1 ref="top" tabindex="-1">Thư hẹn ngày</h1><a v-if="data?.items.length" href="#thu-moi" class="btn jump">Viết thư mới</a></div>
     <p v-if="lost" class="error" role="alert">{{ say(lost) }} <button type="button" class="btn" @click="refresh()">Tải lại</button></p>
     <p v-if="trouble" class="error" role="alert">{{ trouble }}</p>
     <div class="desk">
       <div>
-        <section v-if="ready.length"><h2>Mở được rồi</h2><ul class="cans"><li v-for="l in ready" :key="l.id"><FilmCan :letter="l" :from="nameOf(l)"><button type="button" class="btn main" @click="read(l)">Mở thư</button></FilmCan></li></ul></section>
+        <section v-if="ready.length"><h2>Mở được rồi</h2><ul class="cans"><li v-for="l in ready" :key="l.id"><FilmCan :letter="l" :from="nameOf(l)"><button type="button" class="btn" @click="read(l)">Mở thư</button></FilmCan></li></ul></section>
         <section v-if="sealed.length"><h2>Đang niêm phong</h2><ul class="cans"><li v-for="l in sealed" :key="l.id"><FilmCan :letter="l" :from="nameOf(l)" /></li></ul></section>
         <section v-if="opened.length"><h2>Đã mở</h2><ul class="read"><li v-for="l in opened" :key="l.id"><button type="button" @click="read(l)">Thư từ {{ nameOf(l) }}, mở được từ {{ longDate(l.opensOn) }}</button></li></ul></section>
         <p v-if="data && !data.items.length" class="none">Chưa có lá thư nào. Viết một lá cho hai đứa của năm sau, tới ngày mới mở được.</p>
@@ -111,7 +110,8 @@ async function read(l: LetterInfo) {
         <template v-if="kind === 'text'"><label for="letter">Lời nhắn</label><textarea id="letter" v-model="text" class="field pen" rows="8" maxlength="20000" /></template>
         <LetterRecorder v-else ref="rec" :key="kind" :locked="busy" v-model="tape" :kind="kind" />
         <label for="day">Mở vào ngày</label>
-        <input id="day" v-model="day" class="field day" type="date" :min="min" :max="max">
+        <input id="day" v-model="day" class="field day" type="date" :min="min" :max="max" aria-describedby="day-read">
+        <p id="day-read" class="read-day">{{ day ? `Tức là ${longDate(day)}` : '' }}</p>
         <p class="soft">Sau khi niêm phong, cả hai đều không xem được cho tới ngày mở.</p>
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <div class="acts"><button v-if="kind === 'text'" type="button" class="btn" :disabled="busy || !unsaved" @click="keepDraft">Lưu nháp</button><button class="btn main" :disabled="busy">Niêm phong thư</button></div>
@@ -139,20 +139,20 @@ async function read(l: LetterInfo) {
     </SheetDialog>
     <AskDialog ref="asker" />
     <UploadGate ref="gate" /><UploadTray @see="navigateTo({ path: '/', query: { cuon: $event } })" />
-    <PhoneNav @add="gate?.pick()" />
+    <MainNav @add="gate?.pick()" />
   </main>
 </template>
 
 <style scoped>
-.post { min-height: 100dvh; background: var(--table-light), var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) calc(60px + var(--nav) + env(safe-area-inset-bottom)); }
-nav:not(.phone-nav) { display: flex; gap: 8px; } .mast { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 28px 0 20px; } h1:focus { box-shadow: none; } .jump { display: none; } .write { scroll-margin-top: 16px; }
+.post { background: var(--table-light), var(--glass); }
+.mast { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 0 0 20px; } h1:focus { box-shadow: none; } .jump { display: none; } .write { scroll-margin-top: calc(16px + var(--bar)); }
 .scene { overflow: hidden; } .letter { position: relative; min-height: 216px; } .unseal .scene { position: absolute; inset: 0; } .unseal .inner { visibility: hidden; } .inner { animation: read 160ms ease-out; } @keyframes read { from { opacity: 0; } }
  h2 { font: var(--text-heading); letter-spacing: 0; margin-bottom: 16px; }
 .desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 40px 64px; align-items: start; }
 section:not(.tray) { margin-bottom: 36px; } ul { list-style: none; padding: 0; margin: 0; } .cans { display: flex; flex-wrap: wrap; gap: 28px 20px; }
 .read li { border-top: 1px solid var(--rule); } .read button { width: 100%; min-height: 48px; padding: 8px 0; border: 0; background: none; color: inherit; font: var(--text-body); text-align: left; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .none { max-width: 38ch; } .soft { color: var(--ink-soft); font: var(--text-small); margin-top: 10px; }
-.kinds { display: flex; gap: 8px; margin-bottom: 16px; } .pen, .body { font: var(--text-note); } .pen { resize: vertical; } .day { max-width: 220px; }
+.kinds { display: flex; gap: 8px; margin-bottom: 16px; } .pen, .body { font: var(--text-note); } .pen { resize: vertical; } .day { max-width: 220px; } .read-day { font: var(--text-label); margin-top: 8px; } .read-day:empty { display: none; }
 .acts { display: flex; gap: 8px; margin-top: 16px; } .go { margin-top: 20px; } .body { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 16px; }
 audio, video { width: 100%; margin-top: 16px; } video { max-height: 70dvh; background: #15110F; }
 @media (max-width: 900px) { .jump { display: inline-flex; } .desk { grid-template-columns: minmax(0, 1fr); } }

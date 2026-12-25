@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SheetDialog, UndoNotice } from '#components'
+import type { SheetDialog, UndoNotice, UploadGate } from '#components'
 import type { Memory } from '#shared/types/api'
 
 useHead({ title: 'Thùng rác' })
@@ -28,11 +28,12 @@ async function act(what: 'restore' | 'purge') {
   catch (e) { notice.value?.show(say(e)) }
   finally { busy.value = false; sure.value?.close() }
 }
+const gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
 </script>
 
 <template>
-  <main class="bin" :style="{ '--tile-h': `${rowH}px` }">
-    <NuxtLink to="/kho" class="btn">Kho phim</NuxtLink>
+  <main class="bin page" :style="{ '--tile-h': `${rowH}px` }">
+    <NuxtLink to="/kho" class="link">Về Kho phim</NuxtLink>
     <h1>Thùng rác</h1>
     <p class="soft">Tấm đã xóa nằm đây 30 ngày rồi mất hẳn khỏi web, cả ảnh gốc. Nếu hai đứa có bản sao lưu riêng, ảnh vẫn còn trong đó.</p>
     <p v-if="data?.purging" role="status">{{ data.purging }} tấm chưa xóa xong. Web tự thử lại vài giờ một lần, hoặc bạn chọn rồi bấm Xóa hẳn lần nữa. Tấm xóa dở thì không khôi phục được.</p>
@@ -40,16 +41,18 @@ async function act(what: 'restore' | 'purge') {
     <p v-else-if="!items.length">Thùng rác đang trống.</p>
     <div class="acts">
       <button v-if="items.length" type="button" class="btn" @click="picked = picked.size === items.length ? new Set() : new Set(items.map(m => m.id))">{{ picked.size === items.length ? 'Bỏ chọn hết' : 'Chọn hết' }}</button>
-      <template v-if="picked.size"><button v-if="savable.length" type="button" class="btn main" :disabled="busy" @click="act('restore')">Khôi phục {{ savable.length }} tấm</button><button type="button" class="btn" :disabled="busy" @click="sure?.open()">Xóa hẳn {{ picked.size }} tấm</button></template>
+      <template v-if="picked.size"><button v-if="savable.length" type="button" class="btn main" :disabled="busy" @click="act('restore')">Khôi phục {{ savable.length }} tấm</button><button type="button" class="btn risk" :disabled="busy" @click="sure?.open()">Xóa hẳn {{ picked.size }} tấm</button></template>
     </div>
     <div ref="page"><ContactSheet :items="items" :cols="cols" picking :picked="picked" :notes="left" @pick="toggle" /></div>
     <p v-if="data && data.total > items.length" class="soft">Đang hiện {{ items.length }} trên {{ data.total }} tấm. Dọn bớt để thấy phần còn lại.</p>
-    <SheetDialog ref="sure" title="Xóa hẳn?"><p>{{ picked.size }} tấm này sẽ mất hẳn khỏi web, cả ảnh gốc, và không khôi phục được. Nếu hai đứa có bản sao lưu riêng, ảnh vẫn còn trong đó.</p><button type="button" class="btn main go" :disabled="busy" @click="act('purge')">Xóa hẳn {{ picked.size }} tấm</button></SheetDialog>
+    <SheetDialog ref="sure" title="Xóa hẳn?"><p>{{ picked.size }} tấm này sẽ mất hẳn khỏi web, cả ảnh gốc, và không khôi phục được. Nếu hai đứa có bản sao lưu riêng, ảnh vẫn còn trong đó.</p><button type="button" class="btn risk go" :disabled="busy" @click="act('purge')">Xóa hẳn {{ picked.size }} tấm</button></SheetDialog>
     <UndoNotice ref="notice" />
+    <UploadGate ref="gate" /><UploadTray @see="navigateTo({ path: '/', query: { cuon: $event } })" />
+    <MainNav @add="gate?.pick()" />
   </main>
 </template>
 
 <style scoped>
-.bin { min-height: 100dvh; background: var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) 60px; }
-h1 { margin: 28px 0 4px; } .soft { color: var(--ink-soft); margin-bottom: 16px; } .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; min-height: 44px; } .go { margin-top: 20px; }
+.bin { background: var(--glass); }
+h1 { margin: 8px 0 4px; } .soft { color: var(--ink-soft); margin-bottom: 16px; } .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; min-height: 44px; } .go { margin-top: 20px; }
 </style>
