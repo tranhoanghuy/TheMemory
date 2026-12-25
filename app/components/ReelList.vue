@@ -5,7 +5,7 @@ defineEmits<{ open: [id: string] }>()
 
 <template>
   <div class="list">
-    <header><h1>{{ title }}</h1><p>{{ subtitle }}</p></header>
+    <header><h1>{{ title }}</h1><p>{{ subtitle.replace('\n', ', ') }}</p></header>
     <ol>
       <li v-for="m in items" :key="m.id">
         <button type="button" :data-id="m.id" :style="{ aspectRatio: `${m.w} / ${m.h}`, maxWidth: `min(100%, calc(56vh * ${m.w / m.h}))`, backgroundImage: `url(${m.blur})`, visibility: hidden === m.id ? 'hidden' : undefined }" @click="$emit('open', m.id)">

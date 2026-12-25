@@ -2,7 +2,7 @@
 import { animate, motionValue } from 'motion-v'
 import type { LensSlide, LoupeGL } from '~/utils/loupe-gl'
 
-const props = defineProps<{ items: Slide[], storeKey: string, inset?: number, title: string, subtitle: string, hidden: string | null, arranging: boolean, theme: 'light' | 'dark', quiet: boolean }>()
+const props = defineProps<{ items: Slide[], storeKey: string, inset?: number, title: string, subtitle: string, hidden: string | null, arranging: boolean, theme: 'light' | 'dark', quiet: boolean, waiting?: boolean }>()
 const emit = defineEmits<{ open: [id: string], zoom: [z: number], soi: [] }>()
 
 const root = useTemplateRef<HTMLElement>('root')
@@ -23,8 +23,11 @@ const heading = computed(() => {
   const max = Math.floor(layout.value.title.w / (TITLE_PX.size * 0.6))
   return props.title.length > max ? `${props.title.slice(0, max - 1).trimEnd()}…` : props.title
 })
+/** Điện thoại: khung mỏng, chữ ngắn mà to, dòng phụ tách làm hai */
+const big = computed(() => cols.value === 2)
+const lines = computed(() => big.value ? props.subtitle.split('\n') : [props.subtitle.replace('\n', ', ')])
 const half = computed(() => MOUNT * mm.value / 2)
-const pad = () => view.w < 760 ? { top: 60 + (props.inset ?? 0), bottom: 76 + view.nav, side: 4 } : { top: 76 + (props.inset ?? 0), bottom: 84, side: 24 }
+const pad = () => view.w < 760 ? { top: 60 + (props.inset ?? 0), bottom: (props.arranging ? 76 : 16) + view.nav, side: 4 } : { top: 76 + (props.inset ?? 0), bottom: 20, side: 24 }
 const store = () => `spots:${props.storeKey}:${cols.value}`
 
 let cam: Cam = { x: 0, y: 0, z: 1 }
@@ -54,7 +57,7 @@ function measure() {
 }
 function lay() {
   cols.value = view.w < 760 ? 2 : view.w < 1180 || props.items.length <= 8 ? 4 : 6
-  layout.value = layoutReel(props.items.length, cols.value, mm.value)
+  layout.value = layoutReel(props.items.length, cols.value, mm.value, lines.value.length)
   spots.value = saved() ?? layout.value.spots.map(s => ({ ...s }))
 }
 function saved(): Spot[] | null {
@@ -138,12 +141,14 @@ const slowFrames: number[] = []
 
 const lensData = computed<LensSlide[]>(() => props.items.map((it, i) => {
   const s = spots.value[i] ?? { x: 0, y: 0, tilt: 0 }
-  return { id: it.id, sm: it.sm, hi: it.hi, ...s, win: windowOf(it.w, it.h), no: String(it.no), caption: caption(it) }
+  return { id: it.id, sm: it.sm, hi: it.hi, ...s, win: windowOf(it.w, it.h, big.value), no: String(it.no), caption: big.value ? '' : caption(it), tag: tagOf(it), big: big.value }
 }))
 
+/** Chữ đọc được bằng mắt thường; máy tính còn dòng li ti đầy đủ để soi */
+const tagOf = (m: Slide) => big.value ? shortCaption(m, props.title) : m.date ? `${Number(m.date.slice(8, 10))}/${Number(m.date.slice(5, 7))}` : ''
 function colors() {
   const s = getComputedStyle(document.documentElement), v = (k: string) => s.getPropertyValue(k)
-  return { glass: v('--glass'), hot: v('--glass-hot'), mount: v('--mount'), edge: v('--mount-edge'), ink: v('--ink') }
+  return { glass: v('--glass'), hot: v('--glass-hot'), mount: v('--mount'), edge: v('--mount-edge'), ink: v('--ink'), leak: v('--leak'), wash: v('--leak-wash') }
 }
 async function startLens() {
   const force = new URLSearchParams(location.search).get('loupe')
@@ -213,7 +218,7 @@ function frame(now: number) {
     spots.value.forEach((s, i) => { if (Math.abs(s.x - at.x) < reach && Math.abs(s.y - at.y) < reach && props.items[i]!.id !== props.hidden) ids.push(i) })
     if (gl) {
       gl.render(ids.map(i => lensData.value[i]!), lastHit >= 0 ? props.items[lastHit]!.id : null, { x: at.x, y: at.y, scale, mm: mm.value },
-        { ...layout.value.title, lines: [heading.value, props.subtitle] })
+        { ...layout.value.title, lines: [heading.value, ...lines.value] })
       watchSpeed(dt)
     }
     else if (lensWorld.value) {
@@ -403,6 +408,34 @@ function showDemo() {
   demo = window.setTimeout(next, 500)
 }
 
+/* ---------- đổi cuộn, đổi ngày ---------- */
+const running: Animation[] = []
+function settle() { running.splice(0).forEach(a => a.cancel()); root.value?.querySelectorAll('.ghost').forEach(g => g.remove()) }
+/** Bản sao phim cũ trượt khỏi bàn. Gọi trước khi Vue thay phim mới. */
+function slideAway(dir: number) {
+  const w = world.value!, g = w.cloneNode(true) as HTMLElement
+  g.querySelector('.title')?.remove() // tên cuộn đứng yên, không thành hai lớp chữ
+  g.classList.add('ghost'); g.inert = true; g.setAttribute('aria-hidden', 'true')
+  root.value!.insertBefore(g, w)
+  const a = g.animate({ transform: [w.style.transform, `translate3d(${-dir * view.w * 0.7}px,0,0) ${w.style.transform}`], opacity: [getComputedStyle(w).opacity, '0'] }, { duration: 200, easing: 'cubic-bezier(.4,0,.9,.5)', fill: 'forwards' })
+  running.push(a)
+  a.onfinish = () => g.remove()
+}
+/** Phim mới được đặt xuống lần lượt. Chỉ là lớp vẽ: chạm vào tấm đang rơi vẫn mở được. */
+function setDown(dir: number) {
+  const pulse: Pulse = { x: 0, v: 0 }, frames: Keyframe[] = []
+  for (let i = 0; i <= 24; i++) { frames.push({ transform: `translate(${(1 - pulse.x) * dir * 12}px,0) scale(${1 + (1 - pulse.x) * 0.17})` }); stepSpring(pulse, 1, springs.place, 0.3 / 24) }
+  const seen = [...inView.value].sort((a, b) => a - b), lite = 'lite' in document.documentElement.dataset, step = lite ? 0 : Math.min(30, 140 / seen.length)
+  seen.forEach((i, n) => {
+    const b = world.value!.querySelector(`[data-i="${i}"]`), delay = 150 + n * step // phim cũ đi gần hết thì phim mới mới xuống
+    if (!b?.firstElementChild) return
+    running.push(
+      b.animate({ opacity: [0, 1] }, { duration: 90, delay, fill: 'backwards' }), b.firstElementChild.animate(frames, { duration: 300, delay, fill: 'backwards' }),
+      b.animate({ opacity: [1, 0] }, { duration: 200, delay, easing: 'ease-in', fill: 'backwards', pseudoElement: '::before' }), // bóng loãng tan khi chạm kính; không phóng theo khung, nếu không sẽ hở một viền sáng
+    )
+  })
+}
+
 /* ---------- vòng đời ---------- */
 let ro: ResizeObserver | undefined
 onMounted(() => {
@@ -415,14 +448,18 @@ onMounted(() => {
   measure()
   void startLens()
 })
-onBeforeUnmount(() => { ro?.disconnect(); cancelAnimationFrame(raf); raf = -1; halt(); clearTimeout(pressTimer); clearTimeout(demo); gl?.destroy() })
+onBeforeUnmount(() => { ro?.disconnect(); cancelAnimationFrame(raf); raf = -1; halt(); settle(); clearTimeout(pressTimer); clearTimeout(demo); gl?.destroy() })
 watch(() => [props.storeKey, ...props.items.map(m => m.id)], (now, old) => {
   if (!ready.value || now.join() === old.join()) return // sửa ghi chú hay khoanh yêu thích thì phim nằm yên
   const same = now[0] === old[0], left = new Set(now.slice(1))
+  settle()
+  const dir = String(now[0]).localeCompare(String(old[0]), 'vi', { numeric: true }) > 0 ? 1 : -1
+  if (!same && !reduced) slideAway(dir)
   hold = null; lifted.value = -1; near.value = []; inView.value = new Set()
   if (same && now.length < old.length && now.slice(1).every(id => old.indexOf(id, 1) > 0)) spots.value = spots.value.filter((_, i) => left.has(old[i + 1]!)) // chỉ bớt tấm: những tấm còn lại nằm yên
   else lay()
   setCam(same ? cam : home())
+  if (!same) void nextTick(() => { if (reduced) running.push(world.value!.animate({ opacity: [0, 1] }, 140)); else setDown(dir) })
 })
 watch(() => props.inset, () => { if (ready.value) setCam(home()) })
 watch(() => props.theme, async () => { await nextTick(); gl?.setTheme(colors()); dirty = true; wake() })
@@ -441,18 +478,18 @@ defineExpose({
     const to = reveal(i)
     if (to) { halt(); setCam(to) }
     const s = spots.value[i]!, r = root.value!.getBoundingClientRect(), p = toScreen(cam, s.x, s.y), k = mm.value * cam.z
-    const w = windowOf(props.items[i]!.w, props.items[i]!.h)
+    const w = windowOf(props.items[i]!.w, props.items[i]!.h, big.value)
     return { cx: p.x + r.left, cy: p.y + r.top, w: w.w * k, h: w.h * k, tilt: s.tilt, mount: MOUNT * k }
   },
 })
 </script>
 
 <template>
-  <div ref="root" class="bench" :class="{ arranging, ready }" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @pointerleave="leave" @wheel.prevent="wheel" @contextmenu.prevent>
+  <div ref="root" class="bench" :class="{ arranging, ready, waiting }" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" @pointerleave="leave" @wheel.prevent="wheel" @contextmenu.prevent>
     <div ref="world" class="world film-scale" :style="{ '--mm': `${mm}px`, 'width': `${layout.w}px`, 'height': `${layout.h}px` }">
       <div class="title" :style="{ left: `${layout.title.x}px`, top: `${layout.title.y}px`, width: `${layout.title.w}px` }">
         <h1 :style="{ fontSize: `${TITLE_PX.size}px` }">{{ heading }}</h1>
-        <p>{{ subtitle }}</p>
+        <p v-for="t in lines" :key="t">{{ t }}</p>
       </div>
       <button
         v-for="(m, i) in items" :key="m.id" ref="buttons" type="button" class="slide" :data-i="i" :data-id="m.id"
@@ -461,12 +498,12 @@ defineExpose({
         :aria-label="`Tấm ${m.no}. ${altOf(m)}. ${caption(m)}${m.favorite ? ', yêu thích' : ''}`"
         @click="clicked($event, m.id)" @keydown="key($event, i)" @focus="focused($event, i)" @blur="blurred"
       >
-        <SlideMount v-if="inView.has(i)" :item="m" />
+        <SlideMount v-if="inView.has(i)" :item="m" :tag="tagOf(m)" :big="big" />
       </button>
     </div>
     <div ref="lens" class="lens" :class="mode" aria-hidden="true">
       <div v-if="mode === 'css'" ref="lensWorld" class="lens-world film-scale" :style="{ '--mm': `${mm}px` }">
-        <span v-for="i in near" :key="i" class="slide" :style="{ transform: `translate(${spots[i]!.x - half}px, ${spots[i]!.y - half}px) rotate(${spots[i]!.tilt}deg)` }"><SlideMount :item="items[i]!" sharp /></span>
+        <span v-for="i in near" :key="i" class="slide" :style="{ transform: `translate(${spots[i]!.x - half}px, ${spots[i]!.y - half}px) rotate(${spots[i]!.tilt}deg)` }"><SlideMount :item="items[i]!" sharp :tag="tagOf(items[i]!)" :big="big" /></span>
       </div>
       <i class="ring" />
     </div>
@@ -475,15 +512,19 @@ defineExpose({
 
 <style scoped>
 .bench { position: absolute; inset: 0; overflow: clip; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; background: var(--table-light), var(--glass); }
+/* Máy tính: hàng nút dưới nằm trên mép bàn, không nổi trên phim */
+@media (min-width: 761px) { .bench { bottom: 68px; border-bottom: 1px solid var(--rule); } }
 @media (hover: hover) { .bench:not(.arranging), .bench:not(.arranging) .slide { cursor: none; } }
 .arranging, .arranging .slide { cursor: grab; }
 .arranging:active, .arranging:active .slide { cursor: grabbing; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; visibility: hidden; }
-.ready .world { visibility: visible; }
+.ready .world { visibility: visible; transition: opacity 180ms linear; } .waiting .world { opacity: .45; }
 .title { position: absolute; pointer-events: none; }
 .title h1 { line-height: 46px; letter-spacing: 0; white-space: nowrap; }
-.title p { font: var(--text-small); line-height: 20px; margin-top: 8px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.title p + p { margin-top: 0; } .title h1 + p { margin-top: 8px; }
+.title p { font: var(--text-small); line-height: 20px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slide { position: absolute; left: 0; top: 0; display: block; padding: 0; border: 0; background: none; width: var(--mount-size); height: var(--mount-size); border-radius: var(--radius-mount); box-shadow: var(--lift-0); -webkit-touch-callout: none; }
+.slide::before { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 34px 6px rgb(20 25 26 / .34); opacity: 0; pointer-events: none; }
 .slide:focus-visible { box-shadow: 0 0 0 3px var(--glass), 0 0 0 7px var(--ink); }
 .slide.lifted { box-shadow: var(--lift-2); z-index: var(--z-lifted); }
 /* Tấm đang được xem đã rời bàn: chỗ của nó để trống */
@@ -495,6 +536,7 @@ defineExpose({
 .ring { position: absolute; inset: -5px; border-radius: 50%; border: 7px solid var(--loupe-ring); }
 .lens.css .ring { inset: 0; }
 :global([data-lite] .slide) { --lift-0: 0 0 0 1px rgb(20 25 26 / .12); }
+:global([data-lite] .slide .leak) { display: none; } :global([data-lite] .slide .mount) { background-image: none; }
 /* Máy yếu: bỏ filter, làm nhạt bằng độ trong để GPU đỡ việc */
 :global([data-lite] .slide .mount:not(.sharp) .win) { filter: none; opacity: .72; }
 </style>

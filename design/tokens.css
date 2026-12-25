@@ -7,12 +7,12 @@
 
   /* Mặt kính */
   --glass: #EEF2F1;
-  --glass-hot: #FAFCFB;      /* ngay trên bóng đèn */
-  --glass-dim: #DDE5E3;      /* rìa bàn, xa bóng đèn */
+  --glass-hot: #FEFFFE;      /* ngay trên bóng đèn */
+  --glass-dim: #C9D4D1;      /* rìa bàn, xa bóng đèn */
   --table-light:
     radial-gradient(60% 45% at 27% 22%, var(--glass-hot), transparent 72%),
     radial-gradient(55% 50% at 76% 64%, var(--glass-hot), transparent 70%),
-    radial-gradient(130% 120% at 50% 45%, transparent 55%, var(--glass-dim));
+    radial-gradient(120% 110% at 50% 45%, transparent 48%, var(--glass-dim));
 
   /* Mực */
   --ink: #14191A;
@@ -35,6 +35,12 @@
   --mount: #D3DAD7;
   --mount-edge: #AEBAB6;
   --on-mount: #14191A;
+  --press-hi: rgb(255 255 255 / .28); --press-lo: rgb(20 25 26 / .10); /* cạnh dập của khung */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .08 0 0 0 0 .1 0 0 0 0 .1 0 0 0 .55 -.2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)' opacity='.5'/%3E%3C/svg%3E"); /* hạt nhựa, chỉ trên khung, không bao giờ trên ảnh */
+  --leak: .85; --leak-wash: rgb(255 255 255 / .5); /* ánh đèn lọt quanh mép ô cửa: màu của ảnh pha với màu đèn */
+
+  --field: #FAFCFB;          /* nền ô nhập */
+  --film-rim: transparent;   /* mép phim; phòng tối thì bắt ánh đỏ */
 
   /* Ảnh chưa soi */
   --film-rest: saturate(.7) contrast(.86) brightness(1.07);
@@ -137,6 +143,10 @@
   --mount: #33221D;
   --mount-edge: #5A3B31;
   --on-mount: #F0DDD1;
+  --press-hi: rgb(255 120 90 / .10); --press-lo: rgb(0 0 0 / .3);
+  --leak: .5; --leak-wash: rgb(150 48 28 / .45);
+  --field: #2A1C18;
+  --film-rim: #7A3323;
 
   --loupe-ring: #6B4638;     /* vành kính bắt ánh đỏ, không chìm vào phòng tối */
 

@@ -44,6 +44,8 @@ watch(arrivals, () => { clearTimeout(timer); timer = window.setTimeout(renew, 90
 const year = ref(''), kind = ref(''), by = ref(''), fav = ref(false), bare = ref(false)
 const filters = computed(() => Object.fromEntries(Object.entries({ nam: year.value, loai: kind.value, ai: by.value, thich: fav.value ? '1' : '', trong: bare.value ? '1' : '' }).filter(e => e[1])))
 const filtering = ref(false)
+/** Điện thoại chỉ để Lọc và Yêu thích, phần còn lại mở ra khi cần */
+const sifting = ref(false), inSift = computed(() => Object.keys(filters.value).filter(k => k !== 'thich').length)
 watch(filters, () => void search())
 function clearAll() { typed.value = ''; year.value = kind.value = by.value = ''; fav.value = bare.value = false }
 const typed = ref(String(route.query.tim ?? '')), term = ref(''), found = ref(0), searching = ref(false)
@@ -95,6 +97,14 @@ async function removeMany() {
 const title = ref(''), place = ref('')
 async function move(reel?: string) { if (await bulk({ do: 'move', ...(reel ? { reel } : { title: title.value }) })) { moveSheet.value?.close(); title.value = ''; notice.value?.show('Đã chuyển cuộn') } }
 async function setPlace() { if (await bulk({ do: 'place', place: place.value })) { placeSheet.value?.close(); place.value = ''; notice.value?.show('Đã sửa nơi chụp') } }
+/* Đặt tên ngay tại cuộn */
+const nameSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('nameSheet'), naming = ref<ReelInfo | null>(null), newName = ref('')
+async function setName() {
+  busy.value = true
+  try { await $fetch(`/api/reels/${naming.value!.id}`, { method: 'PATCH', body: { title: newName.value } }); await refresh(); nameSheet.value?.close(); notice.value?.show('Đã đặt tên cuộn') }
+  catch (e) { notice.value?.show(say(e)) }
+  finally { busy.value = false }
+}
 function share() {
   if (picked.value.size > 500) return notice.value?.show('Mỗi link chia sẻ được tối đa 500 tấm. Bỏ bớt rồi thử lại.')
   shareSheet.value?.open([...picked.value])
@@ -153,14 +163,16 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
 
     <div ref="page" class="rolls">
       <h1 class="sr-only">Kho phim</h1>
-      <div v-if="reels?.length" class="sift" role="group" aria-label="Lọc">
+      <div v-if="reels?.length" class="sift" :class="{ all: sifting }" role="group" aria-label="Lọc">
+        <button type="button" class="btn only-phone" :aria-expanded="sifting" @click="sifting = !sifting">{{ sifting ? 'Thu bộ lọc' : inSift ? `Lọc, ${inSift}` : 'Lọc' }}</button>
         <select v-model="year" class="field" aria-label="Năm"><option value="">Mọi năm</option><option v-for="y in allYears" :key="y" :value="y">{{ y }}</option></select>
         <select v-model="kind" class="field" aria-label="Loại"><option value="">Ảnh và video</option><option value="photo">Chỉ ảnh</option><option value="video">Chỉ video</option></select>
         <select v-if="(me?.people?.length ?? 0) > 1" v-model="by" class="field" aria-label="Người tải lên"><option value="">Cả hai</option><option v-for="p in me!.people" :key="p.slot" :value="String(p.slot)">{{ p.name }} thêm</option></select>
-        <button type="button" class="btn" :aria-pressed="fav" @click="fav = !fav">Yêu thích</button>
+        <button type="button" class="btn always" :aria-pressed="fav" @click="fav = !fav">Yêu thích</button>
         <button type="button" class="btn" :aria-pressed="bare" @click="bare = !bare">Chưa có ghi chú</button>
       </div>
-      <label v-if="reels?.length" class="dense">Thưa <input v-model.number="dense" type="range" min="1" max="4" aria-label="Mật độ lưới, từ thưa đến dày"> Dày</label>
+      <label v-if="reels?.length" class="dense" :class="{ all: sifting }">Thưa <input v-model.number="dense" type="range" min="1" max="4" aria-label="Mật độ lưới, từ thưa đến dày"> Dày</label>
+      <p class="seek" role="status"><span v-if="searching">Đang tìm</span></p>
       <div v-if="error" class="none"><p>{{ say(error) }}</p><button type="button" class="btn" @click="refresh()">Tải lại</button></div>
       <template v-else-if="filtering">
         <h2 role="status">{{ found ? `${found} tấm khớp${term ? ` “${term}”` : ' bộ lọc'}` : `Không có tấm nào khớp${term ? ` “${term}”` : ' bộ lọc'}` }}</h2>
@@ -171,7 +183,8 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
       <div v-else-if="!reels?.length" class="none"><h2>Kho chưa có cuộn nào</h2><p>Thêm vài tấm, ảnh cùng một dịp sẽ tự vào chung một cuộn.</p><button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button></div>
       <section v-for="r in list" :id="`r-${r.id}`" :key="r.id" :aria-labelledby="`h-${r.id} d-${r.id}`">
         <div class="head">
-          <div><h2 :id="`h-${r.id}`">{{ reelTitle(r) }}</h2><p :id="`d-${r.id}`" class="soft">{{ r.kind === 'undated' ? '' : `${dateRange(r.first, r.last)}, ` }}{{ countOf(r) }}</p></div>
+          <div><h2 :id="`h-${r.id}`">{{ reelTitle(r) }}</h2><p :id="`d-${r.id}`" class="soft">{{ [reelWhen(r), countOf(r)].filter(Boolean).join(', ') }}</p>
+            <button v-if="!r.title && r.kind === 'auto' && !picking" type="button" class="name" :aria-label="`Đặt tên cuộn ${reelTitle(r)}`" @click="naming = r; newName = ''; nameSheet?.open()">Đặt tên cuộn</button></div>
           <button v-if="picking" type="button" class="btn" @click="pickAll(r.id)">Chọn cả cuộn</button>
           <NuxtLink v-else :to="{ path: '/', query: { cuon: r.id } }" class="btn">Bày lên bàn</NuxtLink>
         </div>
@@ -193,7 +206,10 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
     <SheetDialog ref="moveSheet" title="Chuyển sang cuộn khác">
       <form @submit.prevent="move()"><label for="new-reel">Cuộn mới</label><div class="row"><input id="new-reel" v-model="title" class="field" maxlength="40" required placeholder="Huế, mùa sen" autocomplete="off"><button class="btn main" :disabled="busy">Mở cuộn mới</button></div></form>
       <h3>Hoặc cuộn đã có</h3>
-      <ul class="targets"><li v-for="r in reels?.filter(v => v.kind === 'auto')" :key="r.id"><button type="button" class="btn" :disabled="busy" @click="move(r.id)">{{ reelTitle(r) }}<span>{{ dateRange(r.first, r.last) }}</span></button></li></ul>
+      <ul class="targets"><li v-for="r in reels?.filter(v => v.kind === 'auto')" :key="r.id"><button type="button" class="btn" :disabled="busy" @click="move(r.id)">{{ reelTitle(r) }}<span>{{ reelWhen(r) }}</span></button></li></ul>
+    </SheetDialog>
+    <SheetDialog ref="nameSheet" title="Đặt tên cuộn">
+      <form @submit.prevent="setName"><label for="roll-name">{{ naming ? `Tên cho cuộn ${reelTitle(naming)}` : '' }}</label><input id="roll-name" v-model="newName" class="field" maxlength="40" required placeholder="Huế, mùa sen" autocomplete="off"><button class="btn main save" :disabled="busy">Lưu tên cuộn</button></form>
     </SheetDialog>
     <SheetDialog ref="placeSheet" title="Sửa nơi chụp">
       <form @submit.prevent="setPlace"><label for="many-place">Nơi chụp cho {{ picked.size }} tấm</label><input id="many-place" v-model="place" class="field" maxlength="120" autocomplete="off"><button class="btn main save" :disabled="busy">Lưu nơi chụp</button></form>
@@ -212,6 +228,10 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
 .rolls { padding: 0; margin: 20px max(var(--gutter), 52px) 140px var(--gutter); }
 .sift { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px; margin: -4px; } .sift .btn { flex: none; } .sift .field { width: auto; flex: none; min-height: 44px; padding: 8px 10px; font: var(--text-label); }
 .dense { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin: 0 0 8px; min-height: 44px; font: var(--text-small); } .dense input { width: 130px; height: 44px; accent-color: var(--ink); }
+.seek span { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); z-index: var(--z-nav); padding: 10px 16px; background: var(--ink); color: var(--glass); font: var(--text-label); border-radius: var(--radius-control); animation: late 1ms 300ms backwards; } @keyframes late { from { visibility: hidden; } }
+.name { min-height: 44px; border: 0; padding: 0; background: none; color: var(--ink); font: var(--text-label); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.only-phone { display: none; }
+@media (max-width: 760px) { .only-phone { display: inline-flex; } .sift { flex-wrap: wrap; margin-bottom: 14px; } .sift:not(.all) > :not(.only-phone, .always), .dense:not(.all) { display: none; } }
 section { margin-bottom: 44px; scroll-margin-top: 84px; }
 .head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 12px; } h2 { font: var(--text-title); font-stretch: var(--wdth-title); overflow-wrap: anywhere; }
 .rolls > h2 { margin-bottom: 16px; }

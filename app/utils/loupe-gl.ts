@@ -9,10 +9,10 @@ export interface LensSlide {
   id: string, sm: string, hi: string
   x: number, y: number, tilt: number // tâm slide trong tọa độ bàn (px), độ nghiêng (deg)
   win: { w: number, h: number }      // ô cửa (mm)
-  no: string, caption: string
+  no: string, caption: string, tag: string, big: boolean // tag: ngày đọc được bằng mắt thường; big: khung kiểu điện thoại
 }
 export interface LensView { x: number, y: number, scale: number, mm: number }
-export interface LensTheme { glass: string, hot: string, mount: string, edge: string, ink: string }
+export interface LensTheme { glass: string, hot: string, mount: string, edge: string, ink: string, leak: string, wash: string }
 
 const OVER = 1.42 // lớp đệm rộng hơn mặt kính bấy nhiêu để rìa có chỗ mà bẻ cong
 const LABEL = 1024
@@ -33,7 +33,7 @@ void main(){
 const slideFrag = /* glsl */`#version 300 es
 precision highp float;
 in vec2 vUv; out vec4 o;
-uniform sampler2D tPhoto, tLabel; uniform float uReady, uQuad;
+uniform sampler2D tPhoto, tLabel; uniform float uReady, uQuad, uLeak; uniform vec4 uWash;
 uniform vec2 uWin; uniform vec3 uMount, uEdge, uInk;
 float box(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
 void main(){
@@ -41,9 +41,13 @@ void main(){
   float aa = fwidth(p.x) + 1e-4;
   float d = box(p, vec2(25.), 1.5);
   float shade = .30 * exp(-max(d, 0.) * 1.5);           // chắn sáng, tỏa đều quanh vật
-  vec3 col = mix(uMount, uEdge, smoothstep(-.35, -.05, d));
+  float grain = fract(sin(dot(floor(p * 7.), vec2(12.9898, 78.233))) * 43758.5453) - .5;
+  vec3 col = uMount + grain * .035 + .05 * smoothstep(.45, .0, abs(d + 1.1)); // hạt nhựa và cạnh dập
+  col = mix(col, uEdge, smoothstep(-.35, -.05, d));
   col = mix(col, uInk, texture(tLabel, p / 50. + .5).a);
   float w = box(p, uWin * .5, .4);
+  // Ánh đèn lọt quanh ô cửa, lấy màu từ chính tấm ảnh
+  col = mix(col, mix(textureLod(tPhoto, clamp(p / uWin + .5, .04, .96), 6.).rgb, uWash.rgb, uWash.a), uReady * uLeak * smoothstep(3.5, 0., w) * step(d, -.4));
   vec3 photo = mix(uEdge, texture(tPhoto, p / uWin + .5).rgb, uReady);
   col = mix(col, uEdge * .55, smoothstep(.45, .1, w));  // mép ô cửa có độ dày
   col = mix(col, photo, smoothstep(aa, -aa, w));
@@ -84,8 +88,16 @@ void main(){
 
 type RGB = [number, number, number]
 const rgb = (hex: string): RGB => {
-  const n = Number.parseInt(hex.trim().slice(1), 16)
+  const h = hex.trim().slice(1), n = Number.parseInt(h.length === 3 ? h.replace(/./g, '$&$&') : h, 16) // bản build rút #ffffff thành #fff
   return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255]
+}
+
+/** Màu dạng rgb(...) hoặc #rrggbbaa: bản build có thể viết lại token */
+function washOf(css: string) {
+  const c = document.createElement('canvas').getContext('2d')!
+  c.fillStyle = css.trim(); c.fillRect(0, 0, 1, 1)
+  const d = c.getImageData(0, 0, 1, 1).data
+  return [d[0]! / 255, d[1]! / 255, d[2]! / 255, d[3]! / 255]
 }
 
 interface Photo { tex: Texture, ready: boolean, hi: 0 | 1 | 2, used: number }
@@ -101,7 +113,9 @@ export class LoupeGL {
   private title: Mesh
   private photos = new Map<string, Photo>()
   private labels = new Map<string, Texture>()
-  private colors!: Record<keyof LensTheme, RGB>
+  private colors!: Record<Exclude<keyof LensTheme, 'leak' | 'wash'>, RGB>
+  private leak = 0
+  private wash = [1, 1, 1, 0]
   private clock = 0
   private dead = false
 
@@ -135,6 +149,8 @@ export class LoupeGL {
   }
 
   setTheme(t: LensTheme) {
+    this.leak = Number(t.leak) || 0
+    this.wash = washOf(t.wash)
     this.colors = { glass: rgb(t.glass), hot: rgb(t.hot), mount: rgb(t.mount), edge: rgb(t.edge), ink: rgb(t.ink) }
     this.lens.program.uniforms.uHot!.value = this.colors.hot
   }
@@ -197,7 +213,7 @@ export class LoupeGL {
     return p
   }
 
-  render(slides: LensSlide[], focus: string | null, v: LensView, title: { x: number, y: number, w: number, lines: [string, string] }) {
+  render(slides: LensSlide[], focus: string | null, v: LensView, title: { x: number, y: number, w: number, lines: string[] }) {
     const gl = this.renderer.gl, C = this.colors
     const half = this.size / 2 * OVER / v.scale
     const place = (m: Mesh, x: number, y: number, w: number, h: number, rot: number) => {
@@ -215,17 +231,18 @@ export class LoupeGL {
         c.fontStretch = 'expanded'
         c.textBaseline = 'alphabetic'
         c.font = `600 ${TITLE_PX.size * k}px Archivo, sans-serif`
-        c.fillText(title.lines[0], 0, TITLE_PX.line1 * k)
+        c.fillText(title.lines[0]!, 0, TITLE_PX.line1 * k)
         c.fontStretch = 'normal'
         c.font = `450 ${14 * k}px Archivo, sans-serif`
-        c.fillText(title.lines[1], 0, TITLE_PX.line2 * k)
+        c.fillText(title.lines[1]!, 0, TITLE_PX.line2 * k)
+        if (title.lines[2]) c.fillText(title.lines[2], 0, TITLE_PX.line3 * k)
       })
       place(this.title, title.x + tw / 2, title.y + th / 2, tw, th, 0)
     }
 
     const QUAD = 62 // mm, chừa chỗ cho bóng quanh khung
     while (this.meshes.length < slides.length) {
-      const m = this.mesh(slideFrag, { tPhoto: { value: this.blank }, tLabel: { value: this.blank }, uReady: { value: 0 }, uQuad: { value: QUAD }, uWin: { value: [36, 24] }, uMount: { value: C.mount }, uEdge: { value: C.edge } })
+      const m = this.mesh(slideFrag, { tPhoto: { value: this.blank }, tLabel: { value: this.blank }, uReady: { value: 0 }, uQuad: { value: QUAD }, uLeak: { value: 0 }, uWash: { value: [1, 1, 1, 0] }, uWin: { value: [36, 24] }, uMount: { value: C.mount }, uEdge: { value: C.edge } })
       m.setParent(this.scene)
       this.meshes.push(m)
     }
@@ -235,16 +252,19 @@ export class LoupeGL {
       if (!s) return
       const u = m.program.uniforms, p = this.photo(s, s.id === focus)
       u.tPhoto!.value = p.tex; u.uReady!.value = p.ready ? 1 : 0
-      u.tLabel!.value = this.text(s.id, LABEL, LABEL, (c) => {
+      u.tLabel!.value = this.text(`${s.id}|${s.no}|${s.tag}|${s.caption}`, LABEL, LABEL, (c) => {
         const k = LABEL / MOUNT
         c.textBaseline = 'alphabetic'
+        c.font = `500 ${(s.big ? 3.2 : 2.8) * k}px Archivo, sans-serif`
+        c.fillText(s.tag, (s.big ? 2.4 : 4) * k, (s.big ? 50 - (50 - s.win.h) / 4 + 1.1 : 46.3) * k)
+        if (s.tag) c.textAlign = 'right'
         c.font = `500 ${1.7 * k}px Archivo, sans-serif`
-        c.fillText(s.caption, 4 * k, 46.5 * k)
+        c.fillText(s.caption, (s.tag ? 46 : 4) * k, 46.3 * k, 32 * k)
         c.textAlign = 'right'
         c.font = `600 ${2.4 * k}px Archivo, sans-serif`
         c.fillText(s.no, 46 * k, 5.4 * k)
       })
-      u.uWin!.value = [s.win.w, s.win.h]; u.uMount!.value = C.mount; u.uEdge!.value = C.edge
+      u.uWin!.value = [s.win.w, s.win.h]; u.uMount!.value = C.mount; u.uEdge!.value = C.edge; u.uLeak!.value = this.leak; u.uWash!.value = this.wash
       place(m, s.x, s.y, QUAD * v.mm, QUAD * v.mm, s.tilt * Math.PI / 180)
     })
 

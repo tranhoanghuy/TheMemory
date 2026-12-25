@@ -1,5 +1,5 @@
 /** Kích thước chữ tên cuộn trên bàn; CSS của .title dùng cùng số này */
-export const TITLE_PX = { size: 34, line1: 38, line2: 70 }
+export const TITLE_PX = { size: 34, line1: 38, line2: 70, line3: 90 }
 
 /** Có nên dùng bản WebGL không. Máy yếu hoặc GPU giả lập thì dùng bản CSS. */
 export function canUseGL(): boolean {

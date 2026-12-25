@@ -24,7 +24,7 @@ onBeforeUnmount(() => removeEventListener('keydown', finish))
 </template>
 
 <style scoped>
-.intro { position: fixed; inset: 0; z-index: var(--z-notice); background: radial-gradient(circle at 32% 30%, #1b2120, #070808 70%); animation: lamp 1.9s linear forwards; }
+.intro { position: fixed; inset: 0; z-index: var(--z-notice); background: radial-gradient(circle at 32% 30%, #1b2120, #070808 70%); animation: lamp 1.7s linear forwards; }
 /* Hai lần chớp rồi sáng hẳn. Dưới ngưỡng 3 lần mỗi giây của WCAG. */
 @keyframes lamp {
   0%, 24% { opacity: 1; }

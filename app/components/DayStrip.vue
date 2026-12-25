@@ -17,7 +17,7 @@ const short = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}
 </template>
 
 <style scoped>
-.strip { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; background: var(--film); padding: 5px 5px; gap: 3px; border-radius: 1px; }
+.strip { display: flex; max-width: 100%; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; background: var(--film); padding: 5px 5px; gap: 3px; border-radius: 1px; box-shadow: inset 0 0 0 1px var(--film-rim); }
 button { flex: none; min-height: 44px; padding: 3px 12px; border: 0; background: #2a221d; color: #F4EDE6; text-align: left; cursor: pointer; border-radius: 1px; }
 b { display: block; font: var(--text-small); font-weight: 600; } span { display: block; font: var(--text-code); color: var(--film-code); font-variant-numeric: tabular-nums; }
 button:hover { background: #3a302a; }

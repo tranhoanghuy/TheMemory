@@ -18,20 +18,21 @@ export function rand(seed: number) {
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296
 }
 
-/** Ô cửa của khung slide (mm), giữ đúng tỉ lệ ảnh nên không bao giờ cắt ảnh */
-export function windowOf(w: number, h: number): Size {
+/** Ô cửa của khung slide (mm), giữ đúng tỉ lệ ảnh nên không bao giờ cắt ảnh. big: điện thoại, viền khung mỏng hơn để ảnh to hơn */
+export function windowOf(w: number, h: number, big = false): Size {
   const r = w / h
   const long = r > 2 || r < 0.5 ? 43 : 36
   let s = r >= 1 ? { w: long, h: long / r } : { w: long * r, h: long }
   const k = Math.min(1, Math.sqrt(1000 / (s.w * s.h))) // ảnh vuông không to hơn hẳn ảnh 3:2
   s = { w: s.w * k, h: s.h * k }
-  return s
+  const up = big ? Math.min(1.16, 45 / s.w, 40 / s.h) : 1
+  return { w: s.w * up, h: s.h * up }
 }
 
 /** Xếp như bằng tay nhưng bám lưới ẩn: ô đều, lệch nhẹ, mỗi hàng để trống một ô */
-export function layoutReel(n: number, cols: number, mm: number): Layout {
+export function layoutReel(n: number, cols: number, mm: number, lines = 1): Layout {
   const cw = 58 * mm, ch = 59 * mm, narrow = cols <= 2
-  const top = narrow ? 30 * mm : 0
+  const top = narrow ? (24 + 6 * lines) * mm : 0
   const spots: Spot[] = []
   let last = -9 // cột trống của hàng trước; không để hai khoảng trống dính nhau
   for (let row = 0; spots.length < n; row++) {

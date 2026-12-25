@@ -5,6 +5,8 @@ const small = ref(false), onlyBad = ref(false), SHOWN = 120
 const touch = ref(false)
 onMounted(() => { touch.value = matchMedia('(pointer: coarse)').matches })
 
+/* Điện thoại thu khay ngay từ đầu, máy tính thu khi xong, để không che những tấm vừa thêm */
+watch(active, (n, was) => { if (n && !was) { small.value = innerWidth < 760; onlyBad.value = false } else if (!n && was) small.value = true })
 const count = (s: JobState) => jobs.value.filter(j => j.state === s).length
 const total = computed(() => { const l = jobs.value.filter(j => j.state !== 'failed'); return l.length ? Math.floor(l.reduce((a, j) => a + percent(j) * j.size, 0) / l.reduce((a, j) => a + j.size, 0)) : 0 })
 const title = computed(() => {
@@ -46,11 +48,12 @@ const status = (j: Job) => ({
         </li>
       </ul>
       <p v-if="sorted.length > SHOWN" class="awake">Và {{ sorted.length - SHOWN }} tấm nữa trong hàng.</p>
+    </template>
       <footer v-if="!active && !reading">
+        <button v-if="small && count('failed')" type="button" class="btn dark" @click="small = false; onlyBad = true">Xem tấm lỗi</button>
         <button v-if="lastReel" type="button" class="btn dark" @click="emit('see', lastReel); up.clear()">Xem cuộn vừa thêm</button>
         <button type="button" class="btn dark" @click="up.clear()">Dọn khay</button>
       </footer>
-    </template>
   </section>
 </template>
 

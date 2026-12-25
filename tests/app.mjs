@@ -49,8 +49,8 @@ await idle(p)
 quiet = true
 await pick(p, [a1, await photo('2024:03:14 09:00:00'), await photo('2024:03:15 09:00:00'), { name: 'ghi-am.txt', mimeType: 'text/plain', buffer: Buffer.from('không phải ảnh nào hết') }, { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.from('0000ftypisom0000000000') }, ...(HEIC ? [HEIC].map(f => f) : [])].filter(f => typeof f !== 'string'))
 await idle(p); await p.waitForTimeout(900); quiet = false
-const tray = await p.locator('.tray').innerText(); ok('khay báo trùng, báo lỗi từng tệp', /2 tấm có sẵn|1 tấm có sẵn/.test(tray) && tray.includes('Chỉ nhận ảnh') && tray.includes('Tệp video bị hỏng'), tray); await shot(p, 'tray')
-if (HEIC) { await btn(p, 'Dọn khay').click(); await pick(p, HEIC); await idle(p); const t = await p.locator('.tray').innerText(); ok('nhận HEIC', t.includes('Đã vào kho'), t); await shot(p, 'heic') }
+ok('xong thì khay tự thu gọn', await p.locator('.tray li').count() === 0); await btn(p, 'Mở khay').click(); await p.waitForTimeout(300); const tray = await p.locator('.tray').innerText(); ok('khay báo trùng, báo lỗi từng tệp', /2 tấm có sẵn|1 tấm có sẵn/.test(tray) && tray.includes('Chỉ nhận ảnh') && tray.includes('Tệp video bị hỏng'), tray); await shot(p, 'tray')
+if (HEIC) { await btn(p, 'Dọn khay').click(); await pick(p, HEIC); await idle(p); await btn(p, 'Mở khay').click(); await p.waitForTimeout(300); const t = await p.locator('.tray').innerText(); ok('nhận HEIC', t.includes('Đã vào kho'), t); await shot(p, 'heic') }
 await btn(p, 'Dọn khay').click()
 ok('chuyến nhiều ngày có dải ngày', await p.locator('.strip button').count() === 3); await p.waitForTimeout(300); await shot(p, 'table')
 
@@ -64,12 +64,12 @@ await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, 
 ok('báo mất mạng', (await p.locator('.tray').innerText()).includes('Mất mạng')); await shot(p, 'offline')
 await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 })
 const seen = []; p.on('request', r => { if (r.method() === 'PUT') seen.push(new URL(r.url()).searchParams.get('partNumber')) })
-await p.reload(); await p.locator('.tray').waitFor(); await idle(p)
+await p.reload(); await p.locator('.tray').waitFor(); await idle(p); await btn(p, 'Mở khay').click(); await p.waitForTimeout(300)
 ok('mở lại trang thì tải tiếp phần còn thiếu', !seen.includes('1') && seen.length > 0 && (await p.locator('.tray').innerText()).includes('Đã vào kho'), `${seen.join()} | ${await p.locator('.tray').innerText()}`); quiet = false
 await btn(p, 'Dọn khay').click(); await p.waitForTimeout(900)
 
 // Xem, viết, sửa, xóa
-await btn(p, 'Vừa bàn').click(); await p.waitForTimeout(900)
+await btn(p, 'Thấy cả bàn').click(); await p.waitForTimeout(900)
 const count = await p.locator('.world .slide').count(); ok('đủ tấm trên bàn', count === 4 + (HEIC ? 0 : 0), String(count))
 const b = await p.locator('.world .slide').first().boundingBox(); await p.mouse.move(b.x + 20, b.y + 40); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 4 }); await p.waitForTimeout(900); await shot(p, 'loupe')
 await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(1200); await shot(p, 'open')
@@ -87,6 +87,13 @@ const t1 = Date.now(); await pick(p, trip); await p.waitForTimeout(1500); await 
 await btn(p, 'Xem cuộn vừa thêm').click(); await p.waitForTimeout(1500)
 ok('chuyến dài: 60 tấm tiêu biểu, 4 ngày', await p.locator('.world .slide').count() === 60 && await p.locator('.strip button').count() === 5); await shot(p, 'trip')
 await p.locator('.strip button').nth(2).click(); await p.waitForTimeout(1500); ok('bày một ngày', await p.locator('.world .slide').count() === 17); await shot(p, 'trip-day')
+// Đổi ngày: ô ngày sáng ngay, bấm liên tục không để lại tấm lạc, chạm tấm đang rơi vẫn mở
+const days = p.locator('.strip button'), slow = r => setTimeout(() => r.continue().catch(() => {}), 1200)
+await p.route(/reels\/view/, slow); await days.nth(3).click(); await p.waitForTimeout(80); const lit = await days.nth(3).getAttribute('aria-current'); await p.waitForTimeout(500); const told = await p.locator('.wait[role=status]').innerText(); await shot(p, 'doi-ngay-cho'); ok('mạng chậm: ô ngày sáng ngay và có chữ báo', lit === 'true' && told === 'Đang bày Ngày 3', [lit, told].join()); await p.unroute(/reels\/view/, slow); await p.waitForTimeout(1500)
+for (const n of [1, 2, 3, 4, 2, 1, 4, 3]) { await days.nth(n).click(); await p.waitForTimeout(70) } await p.waitForTimeout(250); await shot(p, 'doi-ngay-giua'); await p.waitForTimeout(1600)
+const calm = await p.evaluate(() => ({ ghost: document.querySelectorAll('.ghost').length, n: document.querySelectorAll('.world .slide').length, run: document.querySelector('.world').getAnimations({ subtree: true }).filter(a => a.playState === 'running').length, off: [...document.querySelectorAll('.world .slide > *')].filter(e => getComputedStyle(e).transform !== 'none').length, day: document.querySelector('.strip [aria-current=true]').textContent }))
+ok('bấm đổi ngày liên tục: không tấm lạc', !calm.ghost && calm.n === 17 && !calm.run && !calm.off && calm.day.startsWith('Ngày 3'), JSON.stringify(calm))
+await Promise.all([p.waitForSelector('.ghost', { state: 'attached' }), days.nth(1).click()]); const fall = await p.locator('.bench > .world:not(.ghost) .slide').first().boundingBox(); await p.mouse.click(fall.x + fall.width / 2, fall.y + fall.height / 2); ok('chạm tấm đang được đặt xuống vẫn mở', await p.locator('.viewer[open]').waitFor({ timeout: 2000 }).then(() => true, () => false)); await p.keyboard.press('Escape'); await p.waitForTimeout(900)
 await btn(p, 'Đổi cuộn').click(); await p.locator('.side li').first().waitFor(); await p.getByLabel('Tên cuộn đang bày').fill('Huế, mùa sen'); await btn(p, 'Lưu tên').click(); const renamed = await p.locator('.side li').first().getByText('Huế, mùa sen').waitFor({ timeout: 10000 }).then(() => true, () => false); await shot(p, 'drawer')
 ok('đổi tên cuộn', renamed); await btn(p, 'Đóng').click()
 await btn(p, 'Vào phòng tối').click(); await p.waitForTimeout(500); await shot(p, 'trip-dark'); await btn(p, 'Bật đèn bàn').click()
@@ -102,6 +109,24 @@ await q.locator('.strip button').nth(1).tap(); await q.waitForTimeout(1300); awa
 const c = await q.locator('.world .slide').first().boundingBox(); await q.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2); await q.waitForTimeout(1300); await shot(q, 'm-open')
 await btn(q, 'Viết ghi chú').tap(); await q.getByLabel('Viết gì đó cho tấm này').fill('Ngày đó mình còn chưa quen nhau lâu.'); await shot(q, 'm-note'); await btn(q, 'Lưu ghi chú').tap(); await q.waitForTimeout(600); await shot(q, 'm-noted')
 ok('ghi chú của người thứ hai', (await q.locator('.viewer .note.right').innerText()).includes('Bình'))
-await btn(q, 'Đặt lại bàn').tap(); await q.waitForTimeout(1200); await btn(q, 'Đổi cuộn').tap(); await q.locator('.side li').first().waitFor(); await q.waitForTimeout(600); await shot(q, 'm-drawer')
+await btn(q, 'Về bàn sáng').tap(); await q.waitForTimeout(900); await q.locator('.strip button').first().tap(); await q.waitForTimeout(1200)
+await q.evaluate(() => { document.documentElement.dataset.theme = 'dark' }); await q.waitForTimeout(300); await shot(q, 'm-toi'); await q.evaluate(() => { delete document.documentElement.dataset.theme })
+await q.setViewportSize({ width: 360, height: 740 }); await q.waitForTimeout(500); await shot(q, 'm-360'); ok('màn 360px không tràn', await q.evaluate(() => [...document.querySelectorAll('.hud .btn, .phone-nav > *')].filter(e => e.checkVisibility()).every(e => e.getBoundingClientRect().right <= innerWidth)))
+await btn(q, 'Tùy chọn').tap(); await q.waitForTimeout(300); await shot(q, 'm-tuy-chon'); await q.getByRole('link', { name: 'Xem đủ 68 tấm trong Kho phim' }).tap(); await q.waitForURL(/kho#r-/); await q.locator('.tile').first().waitFor(); await q.waitForTimeout(900)
+const land = await q.evaluate(() => { const r = document.getElementById(location.hash.slice(1)).getBoundingClientRect(); return [Math.round(r.top), Math.round(r.bottom), innerHeight] }); ok('nút xem đủ dẫn tới đúng cuộn', land[0] < land[2] * .6 && land[1] > 150, land.join()); await shot(q, 'm-kho')
+await q.setViewportSize({ width: 390, height: 844 }); await q.goBack(); await q.locator('.world .slide').first().waitFor(); await q.waitForTimeout(900); await q.locator('.strip button').nth(1).tap(); await q.waitForTimeout(1300); const c2 = await q.locator('.world .slide').first().boundingBox(); await q.touchscreen.tap(c2.x + c2.width / 2, c2.y + c2.height / 2); await q.waitForTimeout(1300)
+// Ghi chú rất dài của cả hai: đọc được tới cuối, không đè lên ảnh
+const long = 'Mưa cả ngày mà chẳng ai muốn về. '.repeat(121).slice(0, 4000), fits = (x, side) => x.evaluate((side) => {
+  const n = document.querySelector('.viewer .note.' + side), b = n.querySelector('button')?.getBoundingClientRect(), photo = document.querySelector('.stage').getBoundingClientRect(), r = n.getBoundingClientRect()
+  const box = [n.querySelector('p'), document.querySelector('.words')].find(e => e.scrollHeight > e.clientHeight + 4 && getComputedStyle(e).overflowY === 'auto')
+  if (box) box.scrollTop = box.scrollHeight
+  const end = document.createRange(); end.selectNodeContents(n.querySelector('p')); const last = [...end.getClientRects()].at(-1).bottom
+  return { scroll: !!box, last: Math.round(last), h: innerHeight, over: innerWidth < 1024 ? Math.round(document.querySelector('.step').getBoundingClientRect().top - Math.max(...[...document.querySelectorAll('.photo')].filter(e => e.style.opacity !== '0').map(e => e.getBoundingClientRect().bottom))) : r.left >= photo.right || r.right <= photo.left ? 0 : -1, b: b && Math.round(b.bottom) }
+}, side)
+await btn(q, 'Sửa ghi chú').tap(); await q.getByLabel('Viết gì đó cho tấm này').fill(long); await btn(q, 'Lưu ghi chú').tap(); await q.waitForTimeout(700); await shot(q, 'm-note-dai')
+const f1 = await fits(q, 'right'); ok('điện thoại: ghi chú 4000 ký tự đọc được tới cuối', f1.scroll && f1.last <= f1.h && f1.over >= 0, JSON.stringify(f1)); await btn(q, 'Sửa ghi chú').tap(); await q.keyboard.press('Escape'); await q.waitForTimeout(300)
+await p.goto(U); await p.locator('.world .slide').first().waitFor(); await p.waitForTimeout(900); const own = await q.locator('.viewer h2').first().innerText(); await p.goto(`${U}/?cuon=${await q.evaluate(() => new URLSearchParams(location.search).get('cuon') ?? '')}&ngay=2025-06-01`); await p.locator('.world .slide').first().waitFor(); await p.waitForTimeout(900); await p.locator('.world .slide').first().focus(); await p.keyboard.press('Enter'); await p.waitForTimeout(1200); await shot(p, 'note-dai')
+const f2 = await fits(p, 'right'); ok('máy tính: ghi chú 4000 ký tự cuộn trong cột, không đè ảnh', f2.scroll && f2.last <= f2.h && f2.over === 0, JSON.stringify([own, f2])); await p.keyboard.press('Escape')
+await btn(q, 'Về bàn sáng').tap(); await q.waitForTimeout(1200); await btn(q, 'Đổi cuộn').tap(); await q.locator('.side li').first().waitFor(); await q.waitForTimeout(600); await shot(q, 'm-drawer')
 await p.goto(`${U}/settings`); await btn(p, 'Đăng xuất').click(); await p.waitForURL(/login/); await p.goto(U); ok('đăng xuất', p.url().endsWith('/login'))
 await browser.close(); console.log(bad ? `${bad} mục hỏng` : 'Tất cả đạt'); process.exitCode = bad ? 1 : 0

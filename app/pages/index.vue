@@ -28,12 +28,20 @@ const reasons = { pinned: 'cuộn đang ghim', this_day: 'ngày này năm trư�
 const subtitle = computed(() => {
   const d = data.value
   if (!d?.reel) return ''
-  const when = d.day ? longDate(d.day) : d.reel.kind === 'undated' ? '' : dateRange(d.reel.first, d.reel.last)
-  const what = d.picked ? `bày ${d.items.length} trong ${d.total} tấm` : more.value ? `tấm ${d.from + 1} đến ${d.from + d.items.length} trên ${d.total}` : d.day ? `${d.total} tấm` : countOf(d.reel)
-  return [when, what, reasons[d.reason]].filter(Boolean).join(', ')
+  const when = d.day ? longDate(d.day) : reelWhen(d.reel)
+  const what = d.picked ? `đang bày ${d.items.length} trong ${d.total} tấm` : more.value ? `tấm ${d.from + 1} đến ${d.from + d.items.length} trên ${d.total}` : d.day ? `${d.total} tấm` : countOf(d.reel)
+  // \n: điện thoại xuống dòng ở đây, máy tính nối bằng dấu phẩy
+  return [when, [what, reasons[d.reason]].filter(Boolean).join(', ')].filter(Boolean).join('\n')
 })
 const go = (q: Record<string, string | undefined>) => router.push({ query: q })
 const nextBatch = () => go({ ...route.query as Record<string, string>, cuon: reel.value!.id, tu: last.value ? undefined : String(data.value!.from + data.value!.items.length) })
+
+/* Đang đổi sang cuộn hoặc ngày khác: ô ngày sáng ngay, phim cũ nhạt đi trong lúc chờ */
+const want = computed(() => [route.query.cuon, route.query.ngay, route.query.tu].join()), have = ref(want.value)
+watch(data, () => { have.value = want.value })
+const moving = computed(() => status.value === 'pending' && want.value !== have.value)
+const day = computed(() => moving.value ? String(route.query.ngay ?? '') || null : data.value?.day ?? null)
+const going = computed(() => { const i = data.value?.days.findIndex(d => d.day === day.value) ?? -1; return route.query.cuon !== reel.value?.id ? 'Đang bày cuộn khác' : day.value ? `Đang bày Ngày ${i + 1}` : 'Đang bày cả chuyến' })
 
 /* Ảnh mới về thì bày thêm lên bàn, nhưng không đụng vào bàn khi đang xem một tấm */
 let busy = false, stale = false, timer = 0
@@ -79,7 +87,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
       <button v-else type="button" class="btn" @click="refresh()">Tải lại</button>
     </div>
     <TableSpace
-      v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :aria-busy="status === 'pending'"
+      v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :aria-busy="status === 'pending'" :waiting="moving"
       :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`" :inset="data && data.days.length > 1 ? 62 : 0"
       @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like"
     >
@@ -88,13 +96,15 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
         <NuxtLink v-if="reel" to="/kho" class="btn desk-only">Kho phim</NuxtLink>
         <NuxtLink to="/thu" class="btn desk-only">Thư</NuxtLink>
         <button v-if="reel" type="button" class="btn main desk-only" @click="gate?.pick()">Thêm ảnh</button>
-        <NuxtLink to="/settings" class="btn cog">Cài đặt</NuxtLink>
+        <NuxtLink to="/settings" class="btn cog" :class="{ 'desk-only': reel }">Cài đặt</NuxtLink>
       </template>
+      <template #more><NuxtLink to="/settings" class="btn">Cài đặt</NuxtLink></template>
       <template v-if="data && data.days.length > 1" #days>
-        <DayStrip :days="data.days" :current="data.day" :total="reel!.total" @pick="go({ cuon: reel!.id, ngay: $event ?? undefined })" />
+        <DayStrip :days="data.days" :current="day" :total="reel!.total" @pick="go({ cuon: reel!.id, ngay: $event ?? undefined })" />
       </template>
-      <template v-if="more" #bottom>
-        <button type="button" class="btn" @click="nextBatch">{{ last ? 'Bày lại từ đầu' : 'Bày tấm tiếp' }}</button>
+      <template v-if="more || data?.picked" #bottom>
+        <NuxtLink v-if="data?.picked" :to="`/kho#r-${reel!.id}`" class="btn">Xem đủ {{ data.total }} tấm trong Kho phim</NuxtLink>
+        <button v-else type="button" class="btn" @click="nextBatch">{{ last ? 'Bày lại từ đầu' : 'Bày tấm tiếp' }}</button>
       </template>
       <template #empty>
         <div class="empty">
@@ -109,6 +119,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
         </div>
       </template>
     </TableSpace>
+    <p class="wait" role="status"><span v-if="moving">{{ going }}</span></p>
     <UploadGate ref="gate" />
     <UploadTray @see="see" />
     <ReelDrawer ref="drawer" :current="reel" @pick="go({ cuon: $event })" @changed="refresh()" />
@@ -125,6 +136,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
 .hole { width: var(--frame-long); height: var(--frame-short); background: var(--glass-hot); box-shadow: inset 0 0 0 1px var(--mount-edge); border-radius: var(--radius-frame); }
 .empty strong { position: absolute; left: 0; right: 0; bottom: calc(3.6 * var(--mm)); font: var(--text-label); font-size: clamp(.9375rem, calc(2.6 * var(--mm)), 1.25rem); font-variant-numeric: tabular-nums; }
 .ask { text-align: center; max-width: 34ch; } .ask p { margin-top: 14px; color: var(--ink-soft); }
+.wait span { position: fixed; left: 50%; top: 46%; transform: translateX(-50%); z-index: var(--z-nav); padding: 10px 16px; background: var(--ink); color: var(--glass); font: var(--text-label); border-radius: var(--radius-control); animation: late 1ms 300ms backwards; } @keyframes late { from { visibility: hidden; } }
 .lost { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: var(--gutter); background: var(--table-light), var(--glass); }
 @media (max-width: 760px) { .cog { margin-left: auto; } }
 </style>

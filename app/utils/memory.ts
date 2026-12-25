@@ -13,6 +13,12 @@ export const sizeText = (n: number) => { const [v, u] = n >= 1e9 ? [n / 1e9, 'GB
 /** "77 ảnh, 3 video" */
 export const countOf = (r: Pick<ReelInfo, 'total' | 'videos'>) => r.videos ? [r.total - r.videos && `${r.total - r.videos} ảnh`, `${r.videos} video`].filter(Boolean).join(', ') : `${r.total} tấm`
 export const caption = (m: Memory) => [m.video && (m.video.seconds ? `Video ${clock(m.video.seconds)}` : 'Video'), longDate(m.date), m.place].filter(Boolean).join(', ')
+/** Chữ ngắn trên khung ở điện thoại: "18/10", thêm nơi chụp khi khác tên cuộn */
+export function shortCaption(m: Memory, title: string) {
+  const day = m.date ? `${Number(m.date.slice(8, 10))}/${Number(m.date.slice(5, 7))}` : '', place = m.place && !title.includes(m.place) ? m.place : ''
+  const t = [m.video && 'Video', day, place].filter(Boolean).join(', ')
+  return t.length > 24 ? `${t.slice(0, 23).trimEnd()}…` : t
+}
 export const altOf = (m: Memory) => m.alt ?? (m.video ? (m.place ? `Video quay ở ${m.place}` : 'Video chưa có mô tả') : m.place ? `Ảnh chụp ở ${m.place}` : 'Ảnh chưa có mô tả')
 
 /** "14 đến 17 tháng 3, 2024"; chỉ nhắc lại tháng, năm khi khác nhau */
@@ -23,7 +29,17 @@ export function dateRange(a: string | null, b: string | null) {
   if (m1 !== m2) return `${d1} tháng ${m1} đến ${longDate(b)}`
   return d1 === d2 ? longDate(a) : `${d1} đến ${longDate(b)}`
 }
-export const reelTitle = (r: Pick<ReelInfo, 'title' | 'kind' | 'place'>) => r.title ?? (r.kind === 'undated' ? 'Chưa rõ ngày' : r.place ?? 'Cuộn chưa đặt tên')
+/** Ngày viết gọn để làm tên cuộn: "1 đến 4/6/2025" */
+export function shortRange(a: string | null, b: string | null) {
+  if (!a || !b) return 'Chưa rõ ngày'
+  const [y1, m1, d1] = a.slice(0, 10).split('-').map(Number), [y2, m2, d2] = b.slice(0, 10).split('-').map(Number), end = `${d2}/${m2}/${y2}`
+  return y1 !== y2 ? `${d1}/${m1}/${y1} đến ${end}` : m1 !== m2 ? `${d1}/${m1} đến ${end}` : d1 !== d2 ? `${d1} đến ${end}` : end
+}
+type Named = Pick<ReelInfo, 'title' | 'kind' | 'place' | 'first' | 'last'>
+/** Cuộn chưa đặt tên và chưa rõ nơi chụp thì gọi bằng ngày */
+export const reelTitle = (r: Named) => r.title ?? (r.kind === 'undated' ? 'Chưa rõ ngày' : r.place ?? shortRange(r.first, r.last))
+/** Ngày để ghi kèm tên; để trống khi tên đã là ngày */
+export const reelWhen = (r: Named) => r.kind === 'undated' || !(r.title ?? r.place) ? '' : dateRange(r.first, r.last)
 
 export const messages: Record<string, string> = {
   not_configured: 'Web chưa nối với nơi lưu ảnh. Người cài đặt cần điền tệp .env.',

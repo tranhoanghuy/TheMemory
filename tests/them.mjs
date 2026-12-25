@@ -31,9 +31,9 @@ writeFileSync(join(tmp, 'cut.zip'), readFileSync(join(tmp, 'a.zip')).subarray(0,
 
 const zips = ['a.zip', 'b.zip'].map(f => join(tmp, f)), file = p.locator('input[type=file]').first()
 await p.goto(`${U}/settings`); await p.waitForLoadState('networkidle'); await file.setInputFiles([...zips, join(tmp, 'cut.zip')])
-await p.getByText('Đã thêm 5 tấm').waitFor({ timeout: 40000 }); const tray = await p.locator('.tray').innerText(); await shot(p, 'takeout')
+await p.getByText('Đã thêm 5 tấm').waitFor({ timeout: 40000 }); await btn(p, 'Mở khay').click(); await p.waitForTimeout(300); const tray = await p.locator('.tray').innerText(); await btn(p, 'Thu gọn').click(); await shot(p, 'takeout')
 ok('ZIP: đủ ảnh, báo tệp lạ, ảnh hỏng, ZIP hỏng', tray.includes('2 tấm chưa thêm được') && tray.includes('1 tệp khác') && tray.includes('Tệp ZIP bị hỏng'), tray)
-await btn(p, 'Chỉ xem 2 tấm lỗi').click(); ok('xem riêng danh sách lỗi', await p.locator('.tray li').count() === 2)
+await btn(p, 'Xem tấm lỗi').click(); ok('xem riêng danh sách lỗi', await p.locator('.tray li').count() === 2)
 const all = (await call('GET', '/api/memories')).data.items, dates = all.map(m => m.date).sort()
 ok('ngày và nơi lấy từ JSON, đúng giờ Việt Nam', dates.join() === '2019-07-02T01:30:00,2019-07-02T12:00:00,2019-07-03T01:30:00,2019-07-04T01:30:00,2021-02-10T12:00:00' && all.every(m => m.place), all.map(m => [m.date, m.place]))
 await btn(p, 'Dọn khay').click(); await file.setInputFiles(zips); await p.getByText('5 tấm có sẵn nên bỏ qua').waitFor({ timeout: 30000 }); ok('chọn lại ZIP thì bỏ qua tấm đã có', true); await btn(p, 'Dọn khay').click()
