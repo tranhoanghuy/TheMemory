@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { MemoryEdit, ReelDrawer, ShareSheet, TableSpace, UndoNotice, UploadGate } from '#components'
-import type { Memory, ReelPage } from '#shared/types/api'
+import type { Memory, ReelPage, RollInfo } from '#shared/types/api'
 import { TABLE_MAX, TABLE_MAX_PHONE } from '#shared/utils/limits'
 
 const route = useRoute(), router = useRouter(), api = useApi(), me = useMe()
@@ -21,6 +21,9 @@ const { data, error, refresh, status } = await useAsyncData<ReelPage>('table', (
   query: { id: route.query.cuon, day: route.query.ngay, from: route.query.tu, size: phone() ? TABLE_MAX_PHONE : TABLE_MAX, today: today() },
 }), { watch: [() => route.query.cuon, () => route.query.ngay, () => route.query.tu], deep: true })
 
+const { data: rolls, refresh: reroll } = await useAsyncData<RollInfo[]>('rolls', () => api<RollInfo[]>('/api/rolls'), { default: () => [] })
+const back = () => { if (document.visibilityState === 'visible' && rolls.value.length) void reroll() } // để máy qua đêm, sáng ra nhìn lại thì đã tới giờ
+onMounted(() => document.addEventListener('visibilitychange', back)); onBeforeUnmount(() => document.removeEventListener('visibilitychange', back))
 const reel = computed(() => data.value?.reel ?? null)
 const items = computed<Slide[]>(() => data.value?.items.map((m, i) => ({ ...m, no: data.value!.from + i + 1 })) ?? [])
 const names = computed(() => [0, 1].map(s => me.value?.people?.find(p => p.slot === s)?.name ?? 'Người ấy'))
@@ -48,7 +51,7 @@ const going = computed(() => { const i = data.value?.days.findIndex(d => d.day =
 /* Ảnh mới về thì bày thêm lên bàn, nhưng không đụng vào bàn khi đang xem một tấm */
 let busy = false, stale = false, timer = 0
 function renew() { clearTimeout(timer); timer = window.setTimeout(() => { if (busy) stale = true; else void refresh() }, 600) }
-watch(arrivals, renew)
+watch(arrivals, () => { renew(); void reroll() })
 function hold(on: boolean) { busy = on; if (!on && stale) { stale = false; renew() } }
 onBeforeUnmount(() => clearTimeout(timer))
 
@@ -79,6 +82,7 @@ async function remove(m: Slide) {
   })
 }
 const first = computed(() => jobs.value.find(j => ['sending', 'developing', 'offline'].includes(j.state)) ?? null)
+async function reveal(id: string) { await reroll(); await see(id) }
 async function see(id: string) { if (route.query.cuon === id) await refresh(); else await go({ cuon: id }) }
 </script>
 
@@ -92,7 +96,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     </div>
     <TableSpace
       v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :aria-busy="status === 'pending'" :waiting="moving"
-      :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`"   :phone="small" :inset="data && data.days.length > 1 ? 62 : 0"
+      :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`"   :phone="small" :inset="(data && data.days.length > 1 ? 62 : 0) + (rolls.length ? 56 : 0)"
       @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @share="shareSheet?.open([$event.id])" @remove="remove"
     >
       <template #top>
@@ -103,8 +107,9 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
         <NuxtLink to="/settings" class="btn cog" :class="{ 'desk-only': reel }">Cài đặt</NuxtLink>
       </template>
       <template #more><NuxtLink to="/settings" class="btn">Cài đặt</NuxtLink></template>
-      <template v-if="data && data.days.length > 1" #days>
-        <DayStrip :days="data.days" :current="day" :total="reel!.total" @pick="go({ cuon: reel!.id, ngay: $event ?? undefined })" />
+      <template v-if="(data && data.days.length > 1) || rolls.length" #days>
+        <RollBar v-if="rolls.length" :rolls="rolls" :names="names" :me="me?.slot" :today="today()" @see="reveal" />
+        <DayStrip v-if="data && data.days.length > 1" :days="data.days" :current="day" :total="reel!.total" @pick="go({ cuon: reel!.id, ngay: $event ?? undefined })" />
       </template>
       <template v-if="more || data?.picked" #bottom>
         <NuxtLink v-if="data?.picked" :to="`/kho#r-${reel!.id}`" class="btn">Xem đủ {{ data.total }} tấm trong Kho phim</NuxtLink>
@@ -112,6 +117,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
       </template>
       <template #empty>
         <div class="empty">
+          <RollBar v-if="rolls.length" :rolls="rolls" :names="names" :me="me?.slot" :today="today()" @see="reveal" />
           <button type="button" class="film-scale" @click="gate?.pick()">
             <DevelopFrame v-if="first" :job="first" class="hole" /><span v-else class="hole" />
             <strong>{{ first ? `Đang tráng, ${percent(first)}%` : 'Tấm đầu tiên của hai đứa' }}</strong>

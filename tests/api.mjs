@@ -134,6 +134,21 @@ ok('chuyển sang cuộn mới', rs.find(r => r.id === to)?.total === 2 && rs.fi
   ok('ngày sai thì từ chối', (await bulk({ do: 'date', ids: all, date: '2021-02-30' })).status === 422)
 }
 await a.upload(await photo('2022:08:02 12:00:00', HUE, 300, 200)); ok('máy không tự gộp cuộn đã xếp tay', (await a.get('/api/reels')).data.filter(r => r.first?.startsWith('2022-08')).length === 2)
+{
+  // Cuộn phim chờ tráng
+  const up = []; for (let i = 0; i < 3; i++) up.push((await a.upload(await photo(`2019:05:01 10:0${i}:00`, HUE))).data.memory.id)
+  const gone = async c => (await c.get('/api/memories?nam=2019')).data.total === 0 && !(await c.get('/api/reels')).data.some(r => r.first?.startsWith('2019')) && (await c.get(`/api/memories/${up[0]}`)).status === 404 && (await c.get(`/api/memories/${up[0]}/original`)).status === 404
+  ok('người lạ không cất được tấm của người khác', (await x.post('/api/rolls', { ids: up })).status === 409)
+  ok('cất cuộn chờ tráng', (await a.post('/api/rolls', { ids: up })).status === 200)
+  const r = (await b.get('/api/rolls')).data[0]; ok('người kia chỉ thấy số tấm và ngày mở', r?.total === 3 && r.ready === false && r.openedBy === null && Object.keys(r).sort().join() === 'by,day,early,id,openedBy,ready,total', r)
+  ok('đang chờ thì cả hai không thấy ở đâu', await gone(a) && await gone(b))
+  ok('đang chờ thì không sửa, không chia sẻ, không ghi chú', (await a.req('PATCH', `/api/memories/${up[0]}`, { favorite: true })).status === 404 && (await a.post('/api/shares', { ids: up, title: 'x', days: 1 })).status === 409 && (await a.req('PUT', `/api/memories/${up[0]}/note`, { text: 'x' })).status >= 400)
+  ok('bản tải về vẫn có đủ', (await a.get('/api/export')).data.years.find(y => y.year === 2019)?.total === 3 && (await a.get('/api/export/2019')).headers.get('content-length') > 3000)
+  ok('người lạ không thấy, không mở được cuộn', (await x.get('/api/rolls')).data.length === 0 && (await x.post(`/api/rolls/${r.id}/open`)).status === 404 && await gone(b))
+  ok('mở sớm được', !!(await b.post(`/api/rolls/${r.id}/open`)).data.reelId && (await b.get('/api/rolls')).data.length === 0)
+  const mine = (await a.get('/api/rolls')).data[0]; ok('người còn lại vẫn có lần mở của mình', mine?.openedBy === 1 && mine.early === true && (await a.get('/api/memories?nam=2019')).data.total === 3, mine)
+  await a.post(`/api/rolls/${r.id}/open`); ok('mở rồi thì hết nhắc', (await a.get('/api/rolls')).data.length === 0); ok('không cất lại tấm đã mở', (await a.post('/api/rolls', { ids: up })).status === 409)
+}
 const orig = await a.req('GET', `/api/memories/${m1.id}/original`); ok('tải đúng ảnh gốc', orig.status === 200)
 ok('chưa vào thùng rác thì không xóa hẳn được', (await bulk({ do: 'purge', ids: [ids[0]] })).data.count === 0)
 await bulk({ do: 'delete', ids: ids.slice(0, 3) }); ok('thùng rác', (await a.get('/api/memories?trash=1')).data.total === 3)

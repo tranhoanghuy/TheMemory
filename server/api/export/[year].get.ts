@@ -3,13 +3,13 @@ import { Readable } from 'node:stream'
 const safe = (v: string) => [...v.normalize('NFC')].map(c => /[\\/:*?"<>|]/.test(c) || c < ' ' ? '_' : c).join('').replace(/^\.+/, '_').slice(-120) || 'anh'
 interface Row { id: string, file_name: string, bytes: number, taken_at: string | null, place: string | null, alt: string | null, favorite: boolean, kind: string, uploaded_by: string, notes: { author: string, body: string }[], reel_items: { reels: { title: string | null } | null }[] }
 
-/** Tải bản gốc của một năm: năm/tháng/tệp, kèm ghi chú dạng JSON. Chảy thẳng từ kho qua đây, không ghi tạm ra đĩa. */
+/** Tải bản gốc của một năm, kể cả tấm đang chờ tráng (nên đọc bằng quyền máy chủ, tự lọc theo kho): năm/tháng/tệp, kèm ghi chú dạng JSON. Chảy thẳng từ kho qua đây, không ghi tạm ra đĩa. */
 export default defineEventHandler(async (event) => {
   const s = await requireMember(event), y = getRouterParam(event, 'year')!, none = y === 'chua-ro-ngay'
   if (!none && !/^\d{4}$/.test(y)) throw fail(404, 'not_found')
   const rows: Row[] = []
   for (let from = 0; ; from += 500) {
-    const q = s.db.from('memories').select('id, file_name, bytes, taken_at, place, alt, favorite, kind, uploaded_by, notes(author, body), reel_items(reels(title))').eq('status', 'ready').is('deleted_at', null)
+    const q = adminDb().from('memories').select('id, file_name, bytes, taken_at, place, alt, favorite, kind, uploaded_by, notes(author, body), reel_items(reels(title))').eq('couple_id', s.coupleId).eq('status', 'ready').is('deleted_at', null)
     const page = must(await (none ? q.is('taken_at', null) : q.gte('taken_at', `${y}-01-01`).lt('taken_at', `${Number(y) + 1}-01-01`)).order('taken_at').order('id').range(from, from + 499)) as unknown as Row[]
     rows.push(...page)
     if (page.length < 500) break

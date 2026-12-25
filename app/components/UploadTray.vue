@@ -1,6 +1,14 @@
 <script setup lang="ts">
 const emit = defineEmits<{ see: [reelId: string] }>()
 const up = useUploads(), { jobs, active, keepAwake, paused, reading, skipped } = up, me = useMe()
+/** Những tấm vừa thêm xong, có thể cất tới sáng mai */
+const fresh = computed(() => jobs.value.filter(j => j.state === 'done' && j.id).map(j => j.id!)), busy = ref(false), oops = ref('')
+async function hold() {
+  busy.value = true; oops.value = ''
+  try { await $fetch('/api/rolls', { method: 'POST', body: { ids: fresh.value.slice(0, 5000) } }); up.clear(); up.arrivals.value++; if (!['/', '/kho'].includes(useRoute().path)) await navigateTo('/') }
+  catch (e) { oops.value = say(e) }
+  finally { busy.value = false }
+}
 const small = ref(false), onlyBad = ref(false), SHOWN = 120
 const touch = ref(false)
 onMounted(() => { touch.value = matchMedia('(pointer: coarse)').matches })
@@ -50,9 +58,11 @@ const status = (j: Job) => ({
       <p v-if="sorted.length > SHOWN" class="awake">Và {{ sorted.length - SHOWN }} tấm nữa trong hàng.</p>
     </template>
       <p v-if="!active && !reading && count('done') && me?.people?.length === 1" class="awake">Kho này mới có mình bạn. <NuxtLink to="/settings">Mời người ấy vào cùng</NuxtLink></p>
+      <p v-if="oops" class="awake" role="alert">{{ oops }}</p>
       <footer v-if="!active && !reading">
         <button v-if="small && count('failed')" type="button" class="btn dark" @click="small = false; onlyBad = true">Xem tấm lỗi</button>
-        <button v-if="lastReel" type="button" class="btn dark" @click="emit('see', lastReel); up.clear()">Xem cuộn vừa thêm</button>
+        <button v-if="lastReel" type="button" class="btn dark" @click="emit('see', lastReel); up.clear()">Xem ngay</button>
+        <button v-if="fresh.length" type="button" class="btn dark" :disabled="busy" @click="hold">Để sáng mai {{ (me?.people?.length ?? 0) > 1 ? 'cùng ' : '' }}xem</button>
         <button type="button" class="btn dark" @click="up.clear()">Dọn khay</button>
       </footer>
   </section>

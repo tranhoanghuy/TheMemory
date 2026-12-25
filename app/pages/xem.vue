@@ -34,9 +34,8 @@ onBeforeUnmount(() => ro?.disconnect())
 <template>
   <main class="see" :style="{ '--tile-h': `${rowH}px` }">
     <template v-if="info"><h1>{{ info.title }}</h1><p class="soft">{{ info.by }} chia sẻ {{ info.total }} tấm với bạn. Chạm vào ảnh để xem lớn. Link còn dùng được {{ info.days }} ngày.</p></template>
-    <h1 v-else-if="error">Không xem được</h1>
+    <h1 v-else>{{ error ? 'Không xem được' : 'Đang lấy ảnh' }}</h1>
     <p v-if="error" role="alert">{{ error }}</p>
-    <p v-else-if="busy && !info">Đang lấy ảnh</p>
     <div ref="page"><ContactSheet :items="items" :cols="cols" :picking="false" :picked="new Set()" :hidden="lifted" @open="viewer?.open($event)" /></div>
     <button v-if="info && items.length < info.total" type="button" class="btn" :disabled="busy" @click="load">Xem tiếp</button>
     <PhotoViewer ref="viewer" :items="items" :names="[]" back="Đóng ảnh" :origin="origin" @lifted="lifted = $event" />

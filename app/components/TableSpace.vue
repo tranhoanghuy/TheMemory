@@ -87,7 +87,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
     <div class="hud top" :class="{ away: lifted }"><slot name="top" />
       <template v-if="items.length"><button type="button" class="btn hand" @click="swap">{{ mode === 'table' ? 'Danh sách' : 'Bày lên bàn' }}</button><button type="button" class="btn hand" @click="more?.open()">Tùy chọn</button></template>
       <button type="button" class="btn light" @click="toggleLight">{{ theme === 'dark' ? 'Bật đèn bàn' : 'Vào phòng tối' }}</button></div>
-    <div v-if="$slots.days && items.length" class="hud days" :class="{ away: lifted }"><slot name="days" /></div>
+    <div v-if="$slots.days && items.length" class="hud days stack" :class="{ away: lifted }"><slot name="days" /></div>
     <p v-if="hint && mode === 'table'" class="hint">{{ tip }}</p>
     <div v-if="items.length" class="hud bottom wide" :class="{ away: lifted }">
       <button type="button" class="btn" @click="swap">{{ mode === 'table' ? 'Xem danh sách' : 'Bày lên bàn' }}</button>
@@ -126,7 +126,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
 .hud > * { pointer-events: auto; }
 .hud { transition: opacity 120ms linear; } .hud.away { opacity: 0; }
 .top { top: calc(16px + env(safe-area-inset-top)); } .top .light { margin-left: auto; }
-.days { top: calc(72px + env(safe-area-inset-top)); } @media (max-width: 760px) { .days { top: calc(66px + env(safe-area-inset-top)); } }
+.hud.stack { flex-direction: column; align-items: flex-start; } .days { top: calc(72px + env(safe-area-inset-top)); } @media (max-width: 760px) { .hud.stack { flex-direction: column; align-items: flex-start; } .days { top: calc(66px + env(safe-area-inset-top)); } }
 .bottom { bottom: calc(20px + var(--nav) + env(safe-area-inset-bottom)); }
 .zoom { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .zoom output { font: var(--text-label); min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; background: var(--glass); padding: 4px 0; }

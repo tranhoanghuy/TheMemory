@@ -62,6 +62,7 @@ export const messages: Record<string, string> = {
   duplicate: 'Tấm y hệt đang có trên kho rồi.',
   not_found: 'Không tìm thấy. Có thể tấm này đã bị xóa.',
   empty_share: 'Những tấm này không còn trong kho nên chưa tạo được link.',
+  empty_roll: 'Những tấm này không cất được nữa. Có thể đã bị xóa hoặc đã nằm trong một cuộn chờ.',
   share_over: 'Link này đã hết hạn hoặc đã được thu hồi. Hãy xin link mới.',
   bad_letter: 'Thư cần có nội dung và một ngày mở từ ngày mai trở đi.',
   sealed: 'Thư này chưa tới ngày mở.',

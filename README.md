@@ -55,6 +55,7 @@ Bản sao gồm tệp gốc trong `tep/` và toàn bộ dữ liệu dạng JSON 
 - Máy chủ đọc ngày và GPS từ ảnh gốc, tạo hai bản hiển thị đã bỏ hết EXIF. Bản gốc giữ nguyên.
 - Tên nơi chụp tra từ danh sách thành phố có sẵn trong `server/data`, không gửi vị trí cho bên thứ ba.
 - Ảnh cách nhau dưới 36 giờ và 100km vào cùng một cuộn. Cuộn nhiều hơn 60 tấm (20 trên điện thoại) thì bàn chỉ bày tấm tiêu biểu, chọn từng ngày để xem đủ.
+- Cuộn chờ tráng: tệp gốc nằm trong kho ngay từ đầu, nhưng tới lúc mở thì database không trả ra cho ai. Bản tải toàn bộ kho và bản sao lưu vẫn có đủ.
 - Mỗi cặp chỉ thấy dữ liệu của mình, do Row Level Security của Postgres chặn.
 
 ## Kiểm tra
@@ -68,6 +69,7 @@ node tests/app.mjs                                       # các việc chính tr
 node tests/kho.mjs                                       # Kho phim
 node tests/video.mjs                                     # thêm và phát video
 node --env-file=.env.local tests/thu.mjs                   # thư hẹn ngày
+node --env-file=.env.local tests/cho.mjs   # cuộn phim chờ tráng, hai người
 node --env-file=.env.local tests/them.mjs                  # Takeout, chia sẻ, tải kho, sao lưu, ngoại tuyến
 URL=http://localhost:4311/demo node tests/e2e.mjs        # bàn sáng và kính lúp
 node --env-file=.env.local tests/soat.mjs                  # soát tốc độ với 20.000 ảnh giả và khả năng tiếp cận, chạy riêng

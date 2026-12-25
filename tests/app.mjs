@@ -84,7 +84,7 @@ await p.getByRole('button', { name: /Hoàn tác/ }).click(); await p.waitForTime
 // Chuyến dài
 const trip = []; for (let d = 1; d <= 4; d++) for (let i = 0; i < 17; i++) trip.push(await photo(`2025:06:0${d} ${String(7 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? 30 : 10}:00`))
 const t1 = Date.now(); await pick(p, trip); await p.waitForTimeout(1500); await shot(p, 'many'); await idle(p); console.log(`     68 tấm: ${((Date.now() - t1) / 1000).toFixed(1)}s`)
-await btn(p, 'Xem cuộn vừa thêm').click(); await p.waitForTimeout(1500)
+await btn(p, 'Xem ngay').click(); await p.waitForTimeout(1500)
 ok('chuyến dài: 60 tấm tiêu biểu, 4 ngày', await p.locator('.world .slide').count() === 60 && await p.locator('.strip button').count() === 5); await shot(p, 'trip')
 await p.evaluate(() => { window.S = 0; const o = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.S++; return o.apply(this, a) } })
 await p.locator('.strip button').nth(1).click(); await p.waitForTimeout(1200); ok('chưa bật thì không có tiếng nào', await p.evaluate(() => window.S) === 0)

@@ -42,7 +42,7 @@ async function copy(f, path) {
   await rename(part, path) // đủ và đúng rồi mới mang tên thật
 }
 
-const tables = { couples: ['id'], members: ['user_id'], memories: ['id'], reels: ['id'], reel_items: ['reel_id', 'memory_id'], notes: ['memory_id', 'author'], letters: ['id'], letter_drafts: ['author'] }, data = {}
+const tables = { couples: ['id'], members: ['user_id'], memories: ['id'], reels: ['id'], reel_items: ['reel_id', 'memory_id'], notes: ['memory_id', 'author'], letters: ['id'], letter_drafts: ['author'], rolls: ['id'], roll_views: ['roll_id', 'user_id'] }, data = {}
 for (const [t, key] of Object.entries(tables)) data[t] = await table(t, key)
 const files = [
   ...data.memories.filter(m => m.status === 'ready').map(m => ({ key: `${m.couple_id}/${m.id}/original`, bytes: Number(m.bytes), sha: m.sha256, name: m.file_name })),

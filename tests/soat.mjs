@@ -86,7 +86,7 @@ if (OUT) { await q.screenshot({ path: `${OUT}/m-ban.png` }); await q.goto(`${U}/
 await q.goto(U); await q.waitForLoadState('networkidle'); await q.route(/\/api\/(export|shares)$/, r => r.fulfill({ status: 500, json: {} }))
 await q.getByRole('button', { name: 'Tùy chọn' }).tap(); await q.getByRole('link', { name: 'Cài đặt' }).tap(); await q.getByText('Chưa đọc được dung lượng').waitFor({ timeout: 8000 }).catch(() => {})
 const retry = q.getByRole('button', { name: 'Tải lại' }), broken = await retry.count(), lied = await q.getByText('Chưa có link nào').count(); if (OUT) await q.screenshot({ path: `${OUT}/m-loi.png`, fullPage: true })
-await q.unroute(/\/api\/(export|shares)$/); if (broken === 2) { await retry.first().tap(); await q.waitForTimeout(800) }
+await q.unroute(/\/api\/(export|shares)$/); if (broken === 2) { await retry.first().tap(); for (let i = 0; i < 40 && await retry.count() !== 1; i++) await q.waitForTimeout(100) }
 ok('Cài đặt báo lỗi và tải lại được khi API hỏng', broken === 2 && !lied && await retry.count() === 1, [broken, lied, await retry.count()])
 
 /* Khả năng tiếp cận: mọi màn hình, cả sáng lẫn tối, máy tính lẫn điện thoại */

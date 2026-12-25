@@ -15,7 +15,7 @@ export default defineEventHandler(async (event): Promise<SharedPage> => {
   if (error) must({ data: null, error })
   if (!share) throw fail(404, 'share_over')
   const r = await db.from('memories').select('id, couple_id, width, height, blur, taken_at, kind, share_items!inner(share_id)', { count: 'exact' })
-    .eq('share_items.share_id', share.id).eq('status', 'ready').is('deleted_at', null).order('taken_at', { nullsFirst: false }).order('created_at').order('id').range(b.data.from, b.data.from + SIZE - 1)
+    .eq('share_items.share_id', share.id).eq('status', 'ready').is('deleted_at', null).eq('waiting', false).order('taken_at', { nullsFirst: false }).order('created_at').order('id').range(b.data.from, b.data.from + SIZE - 1)
   const who = await db.from('members').select('name').eq('couple_id', share.couple_id).eq('user_id', share.created_by).maybeSingle()
   const items = await Promise.all(must(r).map(async (m, i) => ({
     id: String(b.data.from + i), w: m.width, h: m.height, blur: m.blur, date: m.taken_at, film: m.kind === 'video',

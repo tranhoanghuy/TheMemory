@@ -43,7 +43,7 @@ export async function requireMember(event: H3Event): Promise<Session> {
 /** Lấy dữ liệu hoặc ném lỗi; lỗi database ghi vào log máy chủ, không trả ra ngoài */
 export function must<T>(r: { data: T, error: { message: string, code?: string } | null }): NonNullable<T> {
   if (r.error) {
-    if (/^(no_session|no_couple|full|bad_invite|already_member|empty_share)$/.test(r.error.message)) throw fail(409, r.error.message)
+    if (/^(no_session|no_couple|full|bad_invite|already_member|empty_share|empty_roll)$/.test(r.error.message)) throw fail(409, r.error.message)
     console.error('[db]', r.error.code, r.error.message)
     throw fail(500, 'server')
   }
