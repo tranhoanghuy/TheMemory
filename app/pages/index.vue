@@ -27,6 +27,7 @@ onMounted(() => document.addEventListener('visibilitychange', back)); onBeforeUn
 const reel = computed(() => data.value?.reel ?? null)
 const items = computed<Slide[]>(() => data.value?.items.map((m, i) => ({ ...m, no: data.value!.from + i + 1 })) ?? [])
 const names = computed(() => [0, 1].map(s => me.value?.people?.find(p => p.slot === s)?.name ?? 'Người ấy'))
+const together = computed(() => { const m = me.value; return m?.day ? `Ngày thứ ${m.day.toLocaleString('vi-VN')} ${m.people!.length > 1 ? `của ${names.value.join(' và ')}` : 'bên nhau'}` : undefined })
 const more = computed(() => !!data.value && !data.value.picked && data.value.total > data.value.items.length)
 const last = computed(() => !!data.value && data.value.from + data.value.items.length >= data.value.total)
 const reasons = { pinned: 'cuộn đang ghim', this_day: 'ngày này năm trước', latest: '', chosen: '' }
@@ -95,7 +96,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
       <button v-else type="button" class="btn" @click="refresh()">Tải lại</button>
     </div>
     <TableSpace
-      v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :aria-busy="status === 'pending'" :waiting="moving"
+      v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :together="together" :aria-busy="status === 'pending'" :waiting="moving"
       :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`"   :phone="small" :inset="(data && data.days.length > 1 ? 62 : 0) + (rolls.length ? 56 : 0)"
       @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @share="shareSheet?.open([$event.id])" @remove="remove"
     >
@@ -123,6 +124,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
             <strong>{{ first ? `Đang tráng, ${percent(first)}%` : 'Tấm đầu tiên của hai đứa' }}</strong>
           </button>
           <div class="ask">
+            <p v-if="together" class="together">{{ together }}</p>
             <button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button>
             <p>Hoặc kéo ảnh, video thả vào đây, hoặc dán. Ngày và nơi chụp sẽ tự điền từ tệp.</p>
           </div>
@@ -146,7 +148,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
 .empty > button { --mm: clamp(4.6px, 1.35vmin, 8px); position: relative; width: var(--mount-size); height: var(--mount-size); background: var(--mount); border: 1px solid var(--mount-edge); border-radius: var(--radius-mount); box-shadow: var(--lift-1); transform: rotate(-1.4deg); cursor: pointer; color: var(--on-mount); display: grid; place-items: center; }
 .hole { width: var(--frame-long); height: var(--frame-short); background: var(--glass-hot); box-shadow: inset 0 0 0 1px var(--mount-edge); border-radius: var(--radius-frame); }
 .empty strong { position: absolute; left: 0; right: 0; bottom: calc(3.6 * var(--mm)); font: var(--text-label); font-size: clamp(.9375rem, calc(2.6 * var(--mm)), 1.25rem); font-variant-numeric: tabular-nums; }
-.ask { text-align: center; max-width: 34ch; } .ask p { margin-top: 14px; color: var(--ink-soft); }
+.ask { text-align: center; max-width: 34ch; } .ask p { margin-top: 14px; color: var(--ink-soft); } .ask .together { margin: 0 0 14px; }
 .wait span { position: fixed; left: 50%; top: 46%; transform: translateX(-50%); z-index: var(--z-nav); padding: 10px 16px; background: var(--ink); color: var(--glass); font: var(--text-label); border-radius: var(--radius-control); animation: late 1ms 300ms backwards; } @keyframes late { from { visibility: hidden; } }
 .lost { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: var(--gutter); background: var(--table-light), var(--glass); }
 @media (max-width: 760px) { .cog { margin-left: auto; } }

@@ -75,4 +75,13 @@ await q.locator('.read button').first().tap(); await q.locator('dialog[open] .le
 // Thư chưa tới ngày thì không hé lộ gì
 await admin.from('letters').update({ opens_on: day(1) }).eq('id', ids[0]); await admin.from('letter_views').delete().eq('letter_id', ids[0]); ok('thư chưa tới ngày không bị đếm', await due(q) === 0)
 
+/* Ngày quen nhau */
+const since = d => new Date(Date.now() + 7 * 3600e3 - d * 864e5).toISOString().slice(0, 10), put = (c, v) => call(c, 'PUT', '/api/together', { since: v })
+ok('chưa nhập thì không hiện gì', (await call(p, 'GET', '/api/me')).data.day === null)
+ok('không nhận ngày mai, ngày sai', (await Promise.all([since(-1), '2025-02-30', '1800-01-01', 'x'].map(v => put(p, v)))).every(r => r.status === 422))
+await put(p, since(0)); ok('ngày quen là ngày thứ 1', (await call(q, 'GET', '/api/me')).data.day === 1)
+await p.goto(`${U}/settings`); await p.waitForLoadState('networkidle'); await p.getByLabel('Ngày hai đứa quen nhau').fill(since(1233)); await btn(p, 'Lưu ngày').click(); await p.getByText('Đã lưu').waitFor(); await shot(p, 'cai-dat')
+await q.goto(U); await q.waitForLoadState('networkidle'); await shot(q, 'm-ban-ngay'); ok('người kia thấy số ngày trên Bàn sáng', await q.getByText('Ngày thứ 1.234 của An và Bình').isVisible()); ok('Bàn sáng không tràn ngang', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+ok('kho khác không bị ảnh hưởng', (await call(x, 'GET', '/api/me')).data.day === null)
+await q.goto(`${U}/settings`); await q.waitForLoadState('networkidle'); await btn(q, 'Bỏ ngày này').tap(); await q.getByText('Đã bỏ').waitFor(); ok('ai cũng bỏ được', (await call(p, 'GET', '/api/me')).data.day === null)
 await browser.close(); console.log(bad ? `${bad} mục hỏng` : 'Tất cả đạt'); process.exitCode = bad ? 1 : 0

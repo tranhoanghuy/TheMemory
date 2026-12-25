@@ -20,6 +20,8 @@ export interface Me {
   signedIn: boolean, email?: string, suggestedName?: string, slot?: 0 | 1, people?: Person[]
   /** Số thư đã tới ngày mà mình chưa mở */
   letters?: number
+  /** Ngày quen nhau, và hôm nay là ngày thứ mấy (chính ngày quen là ngày thứ 1, theo giờ Việt Nam). null: chưa nhập */
+  since?: string | null, day?: number | null
 }
 export interface ReelInfo { id: string, kind: 'auto' | 'undated', title: string | null, pinned: boolean, total: number, videos: number, first: string | null, last: string | null, place: string | null, cover?: string }
 export type ReelReason = 'pinned' | 'this_day' | 'latest' | 'chosen'

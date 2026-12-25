@@ -2,7 +2,7 @@
 import type { LightTable, PhotoViewer, SheetDialog } from '#components'
 
 /** Bàn sáng: bày phim, soi, nhấc lên xem. Dùng chung cho trang thật và /demo. */
-const props = defineProps<{ items: Slide[], title: string, subtitle: string, storeKey: string, names: string[], me?: 0 | 1, inset?: number, phone?: boolean, waiting?: boolean }>()
+const props = defineProps<{ items: Slide[], title: string, subtitle: string, together?: string, storeKey: string, names: string[], me?: 0 | 1, inset?: number, phone?: boolean, waiting?: boolean }>()
 const emit = defineEmits<{ busy: [on: boolean], note: [m: Slide], edit: [m: Slide], like: [m: Slide], share: [m: Slide], remove: [m: Slide], intro: [] }>()
 
 const table = useTemplateRef<InstanceType<typeof LightTable>>('table')
@@ -77,11 +77,11 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
 <template>
   <main class="fixed inset-0 overflow-clip">
     <LightTable
-      v-if="items.length && mode === 'table'" ref="table" :store-key="storeKey" :phone="phone" :inset="inset" :items="items" :title="title" :subtitle="subtitle"
+      v-if="items.length && mode === 'table'" ref="table" :store-key="storeKey" :phone="phone" :inset="inset" :items="items" :title="title" :subtitle="subtitle" :together="together"
       :hidden="lifted" :arranging="arranging" :theme="theme" :quiet="!!lifted" :waiting="waiting"
       @open="viewer?.open($event)" @zoom="zoom = $event" @soi="soi"
     />
-    <ReelList v-else-if="items.length" :names="names" :items="items" :title="title" :subtitle="subtitle" :hidden="lifted" @open="viewer?.open($event)" />
+    <ReelList v-else-if="items.length" :names="names" :items="items" :title="title" :subtitle="subtitle" :together="together" :hidden="lifted" @open="viewer?.open($event)" />
 
     <slot v-if="!items.length" name="empty" />
     <div class="hud top" :class="{ away: lifted }"><slot name="top" />

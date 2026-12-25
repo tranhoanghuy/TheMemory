@@ -15,6 +15,17 @@ function setSound() {
   try { localStorage.setItem('sound', loud.value ? '1' : '0') } catch { /* chế độ riêng tư */ }
   sound('glass')
 }
+const since = ref(me.value?.since ?? ''), sinceBusy = ref(false), sinceTold = ref(''), sinceBad = ref('')
+const now = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10)
+async function keepSince(v: string | null) {
+  sinceBusy.value = true; sinceTold.value = sinceBad.value = ''
+  try {
+    await $fetch('/api/together', { method: 'PUT', body: { since: v } }); await refreshMe()
+    since.value = v ?? ''; sinceTold.value = v ? `Đã lưu. Bàn sáng sẽ đếm từ ${longDate(v)}.` : 'Đã bỏ. Bàn sáng không còn đếm ngày.'
+  }
+  catch (e) { sinceBad.value = say(e) }
+  finally { sinceBusy.value = false }
+}
 const api = useApi(), asker = useTemplateRef<InstanceType<typeof AskDialog>>('asker')
 const { data: use, error: useBad, refresh: reuse } = useAsyncData('usage', () => api<Usage>('/api/export'), { lazy: true, server: false }), { data: links, error: linksBad, refresh: relink } = await useAsyncData('shares', () => api<ShareInfo[]>('/api/shares'))
 const full = computed(() => use.value ? (use.value.photo + use.value.video) / use.value.limit : 0), trouble = ref('')
@@ -52,6 +63,14 @@ async function out() {
       </template>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </section>
+    <form class="part" @submit.prevent="keepSince(since)">
+      <h2>Ngày quen nhau</h2>
+      <p id="since-why">Có ngày này thì Bàn sáng hiện hôm nay là ngày thứ mấy, tính ngày quen là ngày thứ 1. Hai người dùng chung, ai cũng sửa được. Để trống cũng được.</p>
+      <label for="since">Ngày hai đứa quen nhau</label>
+      <div class="row"><input id="since" v-model="since" class="field day" type="date" min="1900-01-01" :max="now" required aria-describedby="since-why"><button class="btn main" :disabled="sinceBusy">Lưu ngày</button><button v-if="me?.since" type="button" class="btn" :disabled="sinceBusy" @click="keepSince(null)">Bỏ ngày này</button></div>
+      <p v-if="sinceBad" class="error" role="alert">{{ sinceBad }}</p>
+      <p role="status">{{ sinceTold }}</p>
+    </form>
     <section>
       <h2>Nhập từ Google Photos</h2>
       <p>Vào takeout.google.com, chọn riêng Google Photos rồi tải các tệp ZIP về. Chọn tất cả tệp ZIP cùng lúc, không cần giải nén. Ngày và nơi chụp lấy cả từ dữ liệu Google kèm theo. Đóng web giữa chừng thì chọn lại, tấm nào đã có sẽ tự được bỏ qua.</p>
@@ -100,9 +119,9 @@ async function out() {
 
 <style scoped>
 .set { min-height: 100dvh; background: var(--table-light), var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) calc(60px + var(--nav)); }
-h1 { margin: 32px 0 8px; } section:not(.tray) { max-width: 640px; padding: 24px 0; border-top: 1px solid var(--rule); } h1 + section:not(.tray) { border: 0; }
-h2 { font: var(--text-heading); letter-spacing: 0; } section:not(.tray) p { margin: 6px 0 16px; overflow-wrap: anywhere; }
+h1 { margin: 32px 0 8px; } :is(section:not(.tray), .part) { max-width: 640px; padding: 24px 0; border-top: 1px solid var(--rule); } h1 + :is(section:not(.tray), .part) { border: 0; }
+h2 { font: var(--text-heading); letter-spacing: 0; } :is(section:not(.tray), .part) p { margin: 6px 0 16px; overflow-wrap: anywhere; }
 .lines { list-style: none; padding: 0; } .lines li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); } .lines span { overflow-wrap: anywhere; } .lines small { display: block; font: var(--text-small); color: var(--ink-soft); } h3 { font: var(--text-label); margin-top: 20px; }
 .bar { display: flex; height: 14px; background: var(--glass-dim); border: 1px solid var(--rule-control); } .bar i { background: var(--ink); } .bar .v { background: var(--wax); }
-.row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 240px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 240px; } .row .day { flex: 0 1 220px; }
 </style>
