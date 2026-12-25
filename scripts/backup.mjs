@@ -45,7 +45,7 @@ async function copy(f, path) {
 const tables = { couples: ['id'], members: ['user_id'], memories: ['id'], reels: ['id'], reel_items: ['reel_id', 'memory_id'], notes: ['memory_id', 'author'], letters: ['id'], letter_views: ['letter_id', 'user_id'], letter_drafts: ['author'], rolls: ['id'], roll_views: ['roll_id', 'user_id'] }, data = {}
 for (const [t, key] of Object.entries(tables)) data[t] = await table(t, key)
 const files = [
-  ...data.memories.filter(m => m.status === 'ready').map(m => ({ key: `${m.couple_id}/${m.id}/original`, bytes: Number(m.bytes), sha: m.sha256, name: m.file_name })),
+  ...data.memories.filter(m => m.status === 'ready' && !m.purging_at).map(m => ({ key: `${m.couple_id}/${m.id}/original`, bytes: Number(m.bytes), sha: m.sha256, name: m.file_name })),
   ...data.letters.filter(l => l.sealed_at && l.bytes).map(l => ({ key: `${l.couple_id}/thu/${l.id}`, bytes: Number(l.bytes), sha: null, name: 'thư' })),
 ]
 let copied = 0, kept = 0; const bad = []

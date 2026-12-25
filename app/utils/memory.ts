@@ -64,6 +64,7 @@ export const messages: Record<string, string> = {
   empty_share: 'Những tấm này không còn trong kho nên chưa tạo được link.',
   empty_roll: 'Những tấm này không cất được nữa. Có thể đã bị xóa hoặc đã nằm trong một cuộn chờ.',
   share_over: 'Link này đã hết hạn hoặc đã được thu hồi. Hãy xin link mới.',
+  purging: 'Tấm này đang được xóa hẳn nên không khôi phục được nữa.',
   bad_since: 'Ngày quen nhau phải là một ngày có thật, không muộn hơn hôm nay.',
   bad_letter: 'Thư cần có nội dung và một ngày mở từ ngày mai trở đi.',
   sealed: 'Thư này chưa tới ngày mở.',

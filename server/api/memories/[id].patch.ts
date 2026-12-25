@@ -17,6 +17,7 @@ export default defineEventHandler(async (event) => {
   if (!Object.keys(set).length) throw fail(422, 'bad_form')
   const r = await s.db.from('memories').update(set).eq('id', id).eq('status', 'ready').select('id').maybeSingle()
   if (r.error?.code === '23505') throw fail(409, 'duplicate') // hoàn tác nhưng tấm y hệt đã được thêm lại
+  if (r.error?.code === '23514' && deleted === false) throw fail(409, 'purging')
   must(r)
   if (date) must(await adminDb().rpc('file_into_reel', { m_id: id })) // tấm chưa rõ ngày nay đã có ngày: xếp đúng cuộn
   return getMemory(s, id)

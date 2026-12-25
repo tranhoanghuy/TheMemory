@@ -1,15 +1,16 @@
 import type { Memory } from '#shared/types/api'
 
 /** Tấm phim cho Kho phim: một đoạn của cuộn (reel), kết quả tìm và lọc, hoặc thùng rác (trash) */
-export default defineEventHandler(async (event): Promise<{ items: (Memory & { deleted?: string })[], total: number }> => {
+export default defineEventHandler(async (event): Promise<{ items: (Memory & { deleted?: string, purging?: boolean })[], total: number, purging?: number }> => {
   const s = await requireMember(event), q = getQuery(event)
   const from = Math.max(0, Math.floor(Number(q.from) || 0)), size = Math.min(120, Math.max(1, Math.floor(Number(q.size) || 60)))
   const wrap = async (rows: unknown[]) => Promise.all(rows.map(r => toMemory(r, s.people)))
 
   if (q.trash) {
-    const r = await s.db.from('memories').select(`${MEMORY_COLS}, deleted_at`, { count: 'exact' }).eq('status', 'ready').not('deleted_at', 'is', null).order('deleted_at', { ascending: false }).order('id').range(from, from + size - 1)
-    const rows = must(r)
-    return { items: (await wrap(rows)).map((m, i) => ({ ...m, deleted: rows[i]!.deleted_at })), total: r.count ?? 0 }
+    const r = await s.db.from('memories').select(`${MEMORY_COLS}, deleted_at, purging_at`, { count: 'exact' }).eq('status', 'ready').not('deleted_at', 'is', null).order('deleted_at', { ascending: false }).order('id').range(from, from + size - 1)
+    const rows = must(r), half = await s.db.from('memories').select('id', { count: 'exact', head: true }).eq('status', 'ready').not('purging_at', 'is', null)
+    ran(half)
+    return { items: (await wrap(rows)).map((m, i) => ({ ...m, deleted: rows[i]!.deleted_at, purging: !!rows[i]!.purging_at })), total: r.count ?? 0, purging: half.count ?? 0 }
   }
   if (!q.reel) {
     const hits = must(await s.db.rpc('find_memories', {
