@@ -9,22 +9,27 @@ const size = computed(() => Math.min(120, props.cols * Math.max(4, Math.ceil(48 
 const blocks = computed(() => Array.from({ length: Math.ceil(props.total / size.value) }, (_, i) => ({ i, from: i * size.value, n: Math.min(size.value, props.total - i * size.value) })))
 const loaded = shallowReactive(new Map<number, Slide[]>())
 const near = reactive(new Set<number>()), failed = reactive(new Set<number>())
-const busy = new Set<number>()
+const busy = new Map<number, Promise<void>>()
 const all = computed(() => [...loaded].sort((a, b) => a[0] - b[0]).flatMap(b => b[1]))
 const height = (n: number) => Math.ceil(n / props.cols) * (props.rowH + 7) - 7
 
-async function load(i: number) {
-  if (loaded.has(i) || busy.has(i)) return
-  busy.add(i); failed.delete(i)
+function load(i: number, again = false) {
+  if (loaded.has(i) && !again) return
+  if (!busy.has(i)) { const p = fetchBlock(i).finally(() => { if (busy.get(i) === p) busy.delete(i) }); busy.set(i, p) }
+  return busy.get(i)
+}
+async function fetchBlock(i: number) {
+  failed.delete(i)
   const v = props.version, s = size.value
   try {
     const r = await $fetch<{ items: Memory[] }>('/api/memories', { query: { ...props.source, from: i * s, size: s } })
     if (v === props.version && s === size.value) loaded.set(i, r.items.map((m, k) => ({ ...m, no: i * s + k + 1 })))
   }
   catch { failed.add(i) }
-  finally { busy.delete(i) }
 }
-watch(() => [props.version, size.value, JSON.stringify(props.source)], () => { loaded.clear(); busy.clear(); near.forEach(i => void load(i)) })
+watch([size, () => JSON.stringify(props.source)], () => { loaded.clear(); busy.clear(); failed.clear(); near.forEach(i => void load(i)) })
+/* Dữ liệu vừa đổi: đoạn đang thấy giữ hình cũ cho tới khi có hình mới, khỏi chớp trắng */
+watch(() => props.version, () => { busy.clear(); failed.clear(); for (const i of [...loaded.keys()]) if (!near.has(i)) loaded.delete(i); near.forEach(i => void load(i, true)) })
 
 /** Mở một tấm: nạp nốt cả cuộn ở phía sau để lướt không bị cụt */
 async function open(id: string) {
@@ -42,7 +47,11 @@ onMounted(() => {
 })
 watch(blocks, () => nextTick(seen))
 onBeforeUnmount(() => io?.disconnect())
-defineExpose({ async everything() { for (const b of blocks.value) await load(b.i); return all.value } })
+defineExpose({
+  /** Sửa tại chỗ một tấm, không tải lại cả đoạn */
+  patch(m: Memory) { for (const [i, l] of loaded) if (l.some(v => v.id === m.id)) loaded.set(i, l.map(v => v.id === m.id ? { ...m, no: v.no } : v)) },
+  async everything() { for (const b of blocks.value) await load(b.i); return all.value },
+})
 </script>
 
 <template>

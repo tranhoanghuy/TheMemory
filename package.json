@@ -12,7 +12,9 @@
     "dev:local": "nuxt dev --port 4300 --dotenv .env.local",
     "local": "node scripts/local.mjs",
     "local:stop": "supabase stop && docker compose -f compose.local.yml stop",
-    "start": "node --env-file=.env .output/server/index.mjs"
+    "start": "node --env-file=.env .output/server/index.mjs",
+    "start:local": "nuxt preview --port 4311 --dotenv .env.local",
+    "test:api": "node --env-file=.env.local tests/api.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
@@ -35,5 +37,8 @@
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "vue-tsc": "^3.4.4"
+  },
+  "engines": {
+    "node": ">=22.12"
   }
 }

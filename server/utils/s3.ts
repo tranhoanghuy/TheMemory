@@ -47,11 +47,16 @@ export async function signPart(key: string, uploadId: string, n: number) {
   return (await aws().sign(url(key, { uploadId, 'partNumber': String(n), 'X-Amz-Expires': '3600' }), { method: 'PUT', aws: { signQuery: true } })).url
 }
 /** Link xem có hạn. Mốc ký làm tròn 6 giờ để link giữ nguyên và trình duyệt dùng lại được cache. */
-export async function signView(key: string) {
+export const signView = (key: string) => signFloored(key)
+async function signFloored(key: string, q: Record<string, string> = {}) {
   const step = 6 * 3600e3, at = new Date(Math.floor(Date.now() / step) * step).toISOString().replace(/[:-]|\.\d{3}/g, '')
-  return (await aws().sign(url(key, { 'X-Amz-Expires': '86400' }), { method: 'GET', aws: { signQuery: true, datetime: at } })).url
+  return (await aws().sign(url(key, { ...q, 'X-Amz-Expires': '86400' }), { method: 'GET', aws: { signQuery: true, datetime: at } })).url
 }
 export async function signDownload(key: string, name: string) {
   const disposition = `attachment; filename="anh"; filename*=UTF-8''${encodeURIComponent(name)}`
   return (await aws().sign(url(key, { 'X-Amz-Expires': '300', 'response-content-disposition': disposition }), { method: 'GET', aws: { signQuery: true } })).url
 }
+export const getRange = async (key: string, from: number, to: number) => Buffer.from(await (await call(key, { headers: { range: `bytes=${from}-${to}` } })).arrayBuffer())
+export const getStream = async (key: string) => (await call(key)).body as unknown as AsyncIterable<Uint8Array>
+/** Link phát video: tệp gốc lưu không kèm loại, nên nêu rõ để Safari chịu phát */
+export async function signVideo(key: string) { return signFloored(key, { 'response-content-type': 'video/mp4' }) }

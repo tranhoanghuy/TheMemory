@@ -4,7 +4,7 @@ Web riêng tư để hai người giữ ảnh và ghi chú chung. Ảnh là phim
 
 ## Chạy thử trên máy
 
-Cần Node 22 trở lên và Docker.
+Cần Docker và Node từ 22.12. Trên Windows hãy dùng Node từ 24.16: bản 24.15 có lỗi làm máy chủ tự tắt khi mở nhiều kết nối.
 
 ```sh
 npm install
@@ -49,9 +49,11 @@ Nên đặt thêm quy tắc vòng đời trong R2: hủy multipart upload dở d
 ```sh
 npm run typecheck
 npm test
-# Bản build đang chạy ở cổng 4311 với .env.local:
-node tests/api.mjs                                       # API, phân quyền, tải tiếp
+# Trước đó: npm run build && npm run start:local
+npm run test:api                                         # API, phân quyền, tải tiếp
 node tests/app.mjs                                       # các việc chính trên trình duyệt
+node tests/kho.mjs                                       # Kho phim
+node tests/video.mjs                                     # thêm và phát video
 URL=http://localhost:4311/demo node tests/e2e.mjs        # bàn sáng và kính lúp
 ```
 

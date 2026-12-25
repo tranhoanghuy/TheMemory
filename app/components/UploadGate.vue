@@ -36,8 +36,8 @@ defineExpose({ pick: () => input.value?.click() })
 </script>
 
 <template>
-  <input ref="input" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" @change="picked">
-  <div v-if="over" class="over"><p>Thả ảnh xuống bàn</p></div>
+  <input ref="input" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif,video/mp4,video/quicktime,.mov" @change="picked">
+  <div v-if="over" class="over"><p>Thả ảnh, video xuống bàn</p></div>
 </template>
 
 <style scoped>

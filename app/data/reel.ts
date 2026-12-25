@@ -33,5 +33,5 @@ export const memories: Slide[] = samples.map((s, i) => {
   if (a) notes.push({ by: 0, text: a })
   if (b) notes.push({ by: 1, text: b })
   return { id: s.name, no: i + 1, w: s.w, h: s.h, blur: s.blur, credit: s.credit,
-    sm: `/samples/${s.name}-sm.webp`, hi: `/samples/${s.name}-hi.webp`, date, place, alt, notes, by: 0 }
+    sm: `/samples/${s.name}-sm.webp`, hi: `/samples/${s.name}-hi.webp`, date, place, alt, notes, by: 0, favorite: false }
 })

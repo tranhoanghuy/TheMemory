@@ -37,7 +37,7 @@ defineExpose({ open })
       <li v-for="r in reels" :key="r.id">
         <button type="button" :aria-current="r.id === current?.id" @click="emit('pick', r.id); sheet?.close()">
           <img :src="r.cover" alt="" width="108" height="72" loading="lazy" crossorigin="anonymous">
-          <span><strong>{{ reelTitle(r) }}</strong><span v-if="r.kind === 'auto'">{{ dateRange(r.first, r.last) }}</span><span>{{ r.total }} tấm</span></span>
+          <span><strong>{{ reelTitle(r) }}</strong><span v-if="r.kind === 'auto'">{{ dateRange(r.first, r.last) }}</span><span>{{ countOf(r) }}</span></span>
         </button>
       </li>
     </ol>

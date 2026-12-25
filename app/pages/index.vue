@@ -29,7 +29,7 @@ const subtitle = computed(() => {
   const d = data.value
   if (!d?.reel) return ''
   const when = d.day ? longDate(d.day) : d.reel.kind === 'undated' ? '' : dateRange(d.reel.first, d.reel.last)
-  const what = d.picked ? `bày ${d.items.length} trong ${d.total} tấm` : more.value ? `tấm ${d.from + 1} đến ${d.from + d.items.length} trên ${d.total}` : `${d.total} tấm`
+  const what = d.picked ? `bày ${d.items.length} trong ${d.total} tấm` : more.value ? `tấm ${d.from + 1} đến ${d.from + d.items.length} trên ${d.total}` : d.day ? `${d.total} tấm` : countOf(d.reel)
   return [reasons[d.reason], when, what].filter(Boolean).join(', ')
 })
 const go = (q: Record<string, string | undefined>) => router.push({ query: q })
@@ -46,6 +46,10 @@ function saved(m: Memory) {
   const at = data.value!.items.findIndex(v => v.id === m.id), moved = data.value!.items[at]?.date !== m.date
   if (at >= 0) data.value!.items[at] = m
   if (moved) stale = true // đổi ngày có thể đổi cả cuộn: bày lại sau khi đặt tấm này xuống
+}
+async function like(m: Slide) {
+  try { saved(await $fetch<Memory>(`/api/memories/${m.id}`, { method: 'PATCH', body: { favorite: !m.favorite } })) }
+  catch (e) { notice.value?.show(say(e)) }
 }
 async function remove(m: Slide) {
   try { await $fetch(`/api/memories/${m.id}`, { method: 'PATCH', body: { deleted: true } }) }
@@ -72,11 +76,12 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     <TableSpace
       v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :aria-busy="status === 'pending'"
       :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`" :inset="data && data.days.length > 1 ? 62 : 0"
-      @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')"
+      @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like"
     >
       <template #top>
         <button v-if="reel" type="button" class="btn" @click="drawer?.open()">Đổi cuộn</button>
-        <button v-if="reel" type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button>
+        <NuxtLink v-if="reel" to="/kho" class="btn">Kho phim</NuxtLink>
+        <button v-if="reel" type="button" class="btn main add" @click="gate?.pick()">Thêm ảnh</button>
         <NuxtLink to="/settings" class="btn" :class="{ wide: reel }">Cài đặt</NuxtLink>
       </template>
       <template v-if="data && data.days.length > 1" #days>
@@ -93,7 +98,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
           </button>
           <div class="ask">
             <button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button>
-            <p>Hoặc kéo ảnh thả vào đây, hoặc dán. Ngày và nơi chụp sẽ tự điền từ ảnh.</p>
+            <p>Hoặc kéo ảnh, video thả vào đây, hoặc dán. Ngày và nơi chụp sẽ tự điền từ tệp.</p>
           </div>
         </div>
       </template>
@@ -113,5 +118,5 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
 .empty strong { position: absolute; left: 0; right: 0; bottom: calc(3.6 * var(--mm)); font: var(--text-label); font-size: clamp(.9375rem, calc(2.6 * var(--mm)), 1.25rem); font-variant-numeric: tabular-nums; }
 .ask { text-align: center; max-width: 34ch; } .ask p { margin-top: 14px; color: var(--ink-soft); }
 .lost { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: var(--gutter); background: var(--table-light), var(--glass); }
-@media (max-width: 760px) { .wide { display: none; } }
+@media (max-width: 760px) { .wide { display: none; } .add { margin-left: auto; } }
 </style>

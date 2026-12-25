@@ -417,7 +417,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => { ro?.disconnect(); cancelAnimationFrame(raf); raf = -1; halt(); clearTimeout(pressTimer); clearTimeout(demo); gl?.destroy() })
 watch(() => [props.storeKey, ...props.items.map(m => m.id)], (now, old) => {
-  if (!ready.value) return
+  if (!ready.value || now.join() === old.join()) return // sửa ghi chú hay khoanh yêu thích thì phim nằm yên
   const same = now[0] === old[0], left = new Set(now.slice(1))
   hold = null; lifted.value = -1; near.value = []; inView.value = new Set()
   if (same && now.length < old.length && now.slice(1).every(id => old.indexOf(id, 1) > 0)) spots.value = spots.value.filter((_, i) => left.has(old[i + 1]!)) // chỉ bớt tấm: những tấm còn lại nằm yên

@@ -8,8 +8,11 @@ export function longDate(iso: string | null) {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
   return `${d} tháng ${m}, ${y}`
 }
-export const caption = (m: Memory) => [longDate(m.date), m.place].filter(Boolean).join(', ')
-export const altOf = (m: Memory) => m.alt ?? (m.place ? `Ảnh chụp ở ${m.place}` : 'Ảnh chưa có mô tả')
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+/** "77 ảnh, 3 video" */
+export const countOf = (r: Pick<ReelInfo, 'total' | 'videos'>) => r.videos ? [r.total - r.videos && `${r.total - r.videos} ảnh`, `${r.videos} video`].filter(Boolean).join(', ') : `${r.total} tấm`
+export const caption = (m: Memory) => [m.video && (m.video.seconds ? `Video ${clock(m.video.seconds)}` : 'Video'), longDate(m.date), m.place].filter(Boolean).join(', ')
+export const altOf = (m: Memory) => m.alt ?? (m.video ? (m.place ? `Video quay ở ${m.place}` : 'Video chưa có mô tả') : m.place ? `Ảnh chụp ở ${m.place}` : 'Ảnh chưa có mô tả')
 
 /** "14 đến 17 tháng 3, 2024"; chỉ nhắc lại tháng, năm khi khác nhau */
 export function dateRange(a: string | null, b: string | null) {
@@ -33,9 +36,9 @@ export const messages: Record<string, string> = {
   already_member: 'Tài khoản này đã có kho kỷ niệm rồi.',
   full: 'Kho này đã đủ hai người.',
   bad_form: 'Có ô điền chưa đúng. Xem lại giúp nhé.',
-  too_big: 'Ảnh lớn hơn 25MB.',
-  bad_type: 'Chỉ nhận ảnh JPG, PNG, WebP hoặc HEIC.',
-  video: 'Video chưa thêm được ở bản này.',
+  too_big: 'Tệp quá lớn. Ảnh tối đa 25MB, video tối đa 500MB.',
+  bad_type: 'Chỉ nhận ảnh JPG, PNG, WebP, HEIC và video MP4, MOV.',
+  bad_video: 'Tệp video bị hỏng hoặc chưa quay xong.',
   bad_image: 'Tệp ảnh bị hỏng, không đọc được.',
   duplicate: 'Tấm y hệt đang có trên kho rồi.',
   not_found: 'Không tìm thấy. Có thể tấm này đã bị xóa.',

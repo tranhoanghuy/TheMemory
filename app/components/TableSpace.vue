@@ -3,7 +3,7 @@ import type { LightTable, PhotoViewer } from '#components'
 
 /** Bàn sáng: bày phim, soi, nhấc lên xem. Dùng chung cho trang thật và /demo. */
 const props = defineProps<{ items: Slide[], title: string, subtitle: string, storeKey: string, names: string[], me?: 0 | 1, inset?: number }>()
-const emit = defineEmits<{ busy: [on: boolean], note: [m: Slide], edit: [m: Slide], intro: [] }>()
+const emit = defineEmits<{ busy: [on: boolean], note: [m: Slide], edit: [m: Slide], like: [m: Slide], intro: [] }>()
 
 const table = useTemplateRef<InstanceType<typeof LightTable>>('table')
 const viewer = useTemplateRef<InstanceType<typeof PhotoViewer>>('viewer')
@@ -11,7 +11,7 @@ const mode = ref<'table' | 'list'>('table')
 const arranging = ref(false)
 const lifted = ref<string | null>(null)
 const zoom = ref(1)
-const theme = ref<'light' | 'dark'>('light')
+const { theme, toggle: toggleLight } = useLight()
 const touch = ref(false)
 const hint = ref(false)
 
@@ -20,16 +20,9 @@ useHead({
   link: props.items.slice(0, 4).map(m => ({ rel: 'preload' as const, as: 'image' as const, href: m.sm, crossorigin: 'anonymous' as const })),
 })
 onMounted(() => {
-  theme.value = document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'
   touch.value = matchMedia('(pointer: coarse)').matches
 })
 
-function toggleLight() {
-  theme.value = theme.value === 'dark' ? 'light' : 'dark'
-  if (theme.value === 'dark') document.documentElement.dataset.theme = 'dark'
-  else delete document.documentElement.dataset.theme
-  try { localStorage.setItem('light', theme.value) } catch { /* chế độ riêng tư */ }
-}
 function introDone() {
   emit('intro')
   if (!props.items.length) return
@@ -86,7 +79,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
     <ReelList v-else-if="items.length" :names="names" :items="items" :title="title" :subtitle="subtitle" :hidden="lifted" @open="viewer?.open($event)" />
 
     <slot v-if="!items.length" name="empty" />
-    <div class="hud top" :class="{ away: lifted }"><slot name="top" /><button type="button" class="btn light" @click="toggleLight">{{ theme === 'dark' ? 'Bật đèn bàn' : 'Vào phòng tối' }}</button></div>
+    <div class="hud top" :class="{ away: lifted }"><slot name="top" /><button type="button" class="btn light" :class="{ tucked: $slots.top }" @click="toggleLight">{{ theme === 'dark' ? 'Bật đèn bàn' : 'Vào phòng tối' }}</button></div>
     <div v-if="$slots.days && items.length" class="hud days" :class="{ away: lifted }"><slot name="days" /></div>
     <p v-if="hint && mode === 'table'" class="hint">{{ touch ? 'Nhấn giữ lên ảnh để soi. Chạm để nhấc lên.' : 'Rê kính lên ảnh để soi. Bấm để nhấc lên.' }}</p>
     <div v-if="items.length" class="hud bottom" :class="{ away: lifted }">
@@ -103,7 +96,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
         </div>
       </template>
     </div>
-    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me" :origin="origin" @note="emit('note', $event)" @edit="emit('edit', $event)" @lifted="lifted = $event; emit('busy', !!$event)" @closed="closed" />
+    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me" :origin="origin" @note="emit('note', $event)" @edit="emit('edit', $event)" @like="emit('like', $event)" @lifted="lifted = $event; emit('busy', !!$event)" @closed="closed" />
     <TableIntro @done="introDone" />
   </main>
 </template>
@@ -120,4 +113,6 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
 .hint { position: absolute; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: var(--z-nav); background: var(--ink); color: var(--glass); font: var(--text-label); padding: 10px 16px; border-radius: var(--radius-control); pointer-events: none; width: max-content; max-width: calc(100% - 32px); text-align: center; }
 /* Điện thoại đã có chụm để zoom, chỉ cần nút Vừa bàn */
 @media (max-width: 760px) { .zoom > :not(:last-child) { display: none; } .hud { padding-inline: 12px; } .hud .btn { padding: 0 12px; } }
+/* Điện thoại: hàng trên dành cho việc chính, công tắc đèn nằm trong Cài đặt */
+@media (max-width: 760px) { .light.tucked { display: none; } }
 </style>

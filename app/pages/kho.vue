@@ -8,34 +8,50 @@ const { arrivals } = useUploads()
 const viewer = useTemplateRef<InstanceType<typeof PhotoViewer>>('viewer'), edit = useTemplateRef<InstanceType<typeof MemoryEdit>>('edit')
 const notice = useTemplateRef<InstanceType<typeof UndoNotice>>('notice'), gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
 const moveSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('moveSheet'), placeSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('placeSheet')
-const sections = useTemplateRef<InstanceType<typeof ReelSection>[]>('sections')
+const sections = new Map<string, InstanceType<typeof ReelSection>>()
+function keepSection(id: string, el: unknown) { if (el) sections.set(id, el as InstanceType<typeof ReelSection>); else sections.delete(id) }
 const names = computed(() => [0, 1].map(s => me.value?.people?.find(p => p.slot === s)?.name ?? 'Người ấy'))
 
 const { data: reels, error, refresh } = await useAsyncData<ReelInfo[]>('reels', () => api<ReelInfo[]>('/api/reels'))
 const version = ref(0)
-async function renew() { await refresh(); if (term.value) await search(); version.value++ }
+async function renew() { await refresh(); if (filtering.value) await search(); version.value++ }
 
 /* Bề ngang quyết định số cột */
 const page = useTemplateRef<HTMLElement>('page')
 const cols = ref(8), rowH = ref(130)
-let ro: ResizeObserver | undefined, timer = 0
+let ro: ResizeObserver | undefined, timer = 0, wide = 0
+/** 1 là thưa, 4 là rất dày */
+const dense = ref(2)
+function fit() {
+  if (!wide) return
+  cols.value = wide < 760 ? [2, 3, 4, 6][dense.value - 1]! : Math.max(3, Math.floor(wide / [230, 158, 112, 76][dense.value - 1]!))
+  rowH.value = Math.round((wide / cols.value - 4) * 2 / 3 + 33)
+}
+watch(dense, () => { fit(); try { localStorage.setItem('dense', String(dense.value)) } catch { /* chế độ riêng tư */ } })
+function slash(e: KeyboardEvent) { if (e.key === '/' && !(e.target as HTMLElement).closest('input, textarea, select, dialog')) { e.preventDefault(); document.querySelector<HTMLElement>('.find')?.focus() } }
 onMounted(() => {
   ro = new ResizeObserver(([e]) => {
-    const w = e!.contentRect.width
-    cols.value = w < 760 ? 3 : Math.max(5, Math.floor(w / 158)); rowH.value = Math.round((w / cols.value - 4) * 2 / 3 + 33)
+    wide = e!.contentRect.width; fit()
   })
   ro.observe(page.value!)
+  addEventListener('keydown', slash)
+  try { dense.value = clamp(Number(localStorage.getItem('dense')) || 2, 1, 4) } catch { /* chế độ riêng tư */ }
 })
-onBeforeUnmount(() => { ro?.disconnect(); clearTimeout(timer) })
+onBeforeUnmount(() => { ro?.disconnect(); clearTimeout(timer); removeEventListener('keydown', slash) })
 watch(arrivals, () => { clearTimeout(timer); timer = window.setTimeout(renew, 900) })
 
-/* Tìm */
+/* Tìm và lọc */
+const year = ref(''), kind = ref(''), by = ref(''), fav = ref(false), bare = ref(false)
+const filters = computed(() => Object.fromEntries(Object.entries({ nam: year.value, loai: kind.value, ai: by.value, thich: fav.value ? '1' : '', trong: bare.value ? '1' : '' }).filter(e => e[1])))
+const filtering = ref(false)
+watch(filters, () => void search())
+function clearAll() { typed.value = ''; year.value = kind.value = by.value = ''; fav.value = bare.value = false }
 const typed = ref(String(route.query.tim ?? '')), term = ref(''), found = ref(0), searching = ref(false)
 async function search() {
   const t = typed.value.trim()
-  if (!t) { term.value = ''; return }
+  if (!t && !Object.keys(filters.value).length) { term.value = ''; filtering.value = false; return }
   searching.value = true
-  try { found.value = (await $fetch<{ total: number }>('/api/memories', { query: { q: t, size: 1 } })).total; term.value = t; version.value++ }
+  try { found.value = (await $fetch<{ total: number }>('/api/memories', { query: { ...filters.value, q: t, size: 1 } })).total; term.value = t; filtering.value = true; version.value++ }
   catch (e) { notice.value?.show(say(e)) }
   finally { searching.value = false }
 }
@@ -43,6 +59,7 @@ let wait = 0
 watch(typed, () => { clearTimeout(wait); wait = window.setTimeout(() => { void router.replace({ query: typed.value.trim() ? { tim: typed.value.trim() } : {} }); void search() }, 300) })
 onMounted(() => { if (typed.value) void search() })
 const jump = (e: Event) => { const s = e.target as HTMLSelectElement; document.getElementById(`r-${s.value}`)?.scrollIntoView({ block: 'start' }); s.value = '' }
+const allYears = computed(() => [...new Set((reels.value ?? []).flatMap(r => r.first ? Array.from({ length: Number(r.last!.slice(0, 4)) - Number(r.first.slice(0, 4)) + 1 }, (_, i) => String(Number(r.first!.slice(0, 4)) + i)) : []))].sort().reverse())
 const years = computed(() => Map.groupBy(reels.value ?? [], r => r.last?.slice(0, 4) ?? 'Chưa rõ ngày'))
 
 /* Chọn nhiều */
@@ -56,15 +73,17 @@ function pick(id: string, range: boolean, items: Slide[]) {
   else next.add(id)
   anchor = id; picked.value = next
 }
-async function pickAll(i: number) { const all = await sections.value![i]!.everything(); picking.value = true; picked.value = new Set([...picked.value, ...all.map(m => m.id)]) }
+async function pickAll(id: string) { const all = await sections.get(id)!.everything(); picking.value = true; picked.value = new Set([...picked.value, ...all.map(m => m.id)]) }
 function stop() { picking.value = false; picked.value = new Set(); anchor = '' }
 /** Máy chủ nhận tối đa 500 tấm mỗi lần */
-async function bulk(body: Record<string, unknown>, ids = [...picked.value]) {
+async function bulk(body: Record<string, unknown>, only?: string[]) {
+  const ids = only ?? [...picked.value]
   busy.value = true
   let last: { reelId?: string } = {}
   try {
     for (let i = 0; i < ids.length; i += 500) { last = await $fetch('/api/memories/bulk', { method: 'POST', body: { ...body, ...(last.reelId ? { reel: last.reelId } : {}), ids: ids.slice(i, i + 500) } }) }
-    stop(); await renew(); return true
+    if (!only) stop() // hoàn tác thì giữ nguyên những tấm đang chọn dở
+    await renew(); return true
   }
   catch (e) { notice.value?.show(say(e)); return false }
   finally { busy.value = false }
@@ -97,13 +116,21 @@ function origin(id: string) {
   return { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: m.w * k, h: m.h * k, tilt: 0, mount: 0 }
 }
 let stale = false
-function saved(m: Memory) { items.value = items.value.map(v => v.id === m.id ? { ...m, no: v.no } : v); stale = true }
+async function like(m: Slide) {
+  try { saved(await $fetch<Memory>(`/api/memories/${m.id}`, { method: 'PATCH', body: { favorite: !m.favorite } })) }
+  catch (e) { notice.value?.show(say(e)) }
+}
+function saved(m: Memory) {
+  if (items.value.find(v => v.id === m.id)?.date !== m.date) stale = true // đổi ngày thì có thể đổi cả cuộn
+  items.value = items.value.map(v => v.id === m.id ? { ...m, no: v.no } : v)
+  for (const s of sections.values()) s.patch(m)
+}
 async function closed(id: string) {
   if (stale) { stale = false; await renew() }
   await nextTick(); document.querySelector<HTMLElement>(`.tile[data-id="${id}"]`)?.focus({ preventScroll: true })
 }
 async function remove(m: Slide) { viewer.value?.close(); if (await bulk({ do: 'delete' }, [m.id])) notice.value?.show('Đã xóa tấm này', () => void bulk({ do: 'restore' }, [m.id])) }
-const list = computed(() => term.value ? [] : reels.value ?? [])
+const list = computed(() => filtering.value ? [] : reels.value ?? [])
 </script>
 
 <template>
@@ -111,9 +138,9 @@ const list = computed(() => term.value ? [] : reels.value ?? [])
     <header class="top">
       <NuxtLink to="/" class="btn">Bàn sáng</NuxtLink>
       <input v-model="typed" type="search" class="field find" placeholder="Tìm nơi chụp, ghi chú, tháng 3 2024" aria-label="Tìm trong kho phim" enterkeyhint="search">
-      <select v-if="reels && reels.length > 1 && !term" class="field jump" aria-label="Tới cuộn" @change="jump">
+      <select v-if="reels && reels.length > 1 && !filtering" class="field jump" aria-label="Tới cuộn" @change="jump">
         <option value="">Tới cuộn</option>
-        <optgroup v-for="[y, rs] in years" :key="y" :label="y"><option v-for="r in rs" :key="r.id" :value="r.id">{{ reelTitle(r) }}, {{ r.total }} tấm</option></optgroup>
+        <optgroup v-for="[y, rs] in years" :key="y" :label="y"><option v-for="r in rs" :key="r.id" :value="r.id">{{ reelTitle(r) }}, {{ countOf(r) }}</option></optgroup>
       </select>
       <button type="button" class="btn" :aria-pressed="picking" @click="picking ? stop() : picking = true">Chọn nhiều</button>
       <button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button>
@@ -121,22 +148,31 @@ const list = computed(() => term.value ? [] : reels.value ?? [])
 
     <div ref="page" class="rolls">
       <h1 class="sr-only">Kho phim</h1>
+      <div v-if="reels?.length" class="sift" role="group" aria-label="Lọc">
+        <select v-model="year" class="field" aria-label="Năm"><option value="">Mọi năm</option><option v-for="y in allYears" :key="y" :value="y">{{ y }}</option></select>
+        <select v-model="kind" class="field" aria-label="Loại"><option value="">Ảnh và video</option><option value="photo">Chỉ ảnh</option><option value="video">Chỉ video</option></select>
+        <select v-if="(me?.people?.length ?? 0) > 1" v-model="by" class="field" aria-label="Người tải lên"><option value="">Cả hai</option><option v-for="p in me!.people" :key="p.slot" :value="String(p.slot)">{{ p.name }} thêm</option></select>
+        <button type="button" class="btn" :aria-pressed="fav" @click="fav = !fav">Yêu thích</button>
+        <button type="button" class="btn" :aria-pressed="bare" @click="bare = !bare">Chưa có ghi chú</button>
+      </div>
+      <label v-if="reels?.length" class="dense">Thưa <input v-model.number="dense" type="range" min="1" max="4" aria-label="Mật độ lưới, từ thưa đến dày"> Dày</label>
       <div v-if="error" class="none"><p>{{ say(error) }}</p><button type="button" class="btn" @click="refresh()">Tải lại</button></div>
-      <template v-else-if="term">
-        <h2 role="status">{{ found ? `${found} tấm khớp “${term}”` : `Không có tấm nào khớp “${term}”` }}</h2>
+      <template v-else-if="filtering">
+        <h2 role="status">{{ found ? `${found} tấm khớp${term ? ` “${term}”` : ' bộ lọc'}` : `Không có tấm nào khớp${term ? ` “${term}”` : ' bộ lọc'}` }}</h2>
         <p v-if="!found" class="soft">Thử tên nơi chụp, một chữ trong ghi chú, hoặc tháng và năm. Không cần gõ dấu.</p>
-        <ReelSection v-else :source="{ q: term }" :total="found" :cols="cols" :row-h="rowH" :picking="picking" :picked="picked" :hidden="lifted" :version="version" @open="open" @more="more" @pick="pick" />
+        <button v-if="!found" type="button" class="btn" @click="clearAll">Bỏ tìm và lọc</button>
+        <ReelSection v-else :ref="el => keepSection('tim', el)" :source="{ ...filters, q: term }" :total="found" :cols="cols" :row-h="rowH" :picking="picking" :picked="picked" :hidden="lifted" :version="version" @open="open" @more="more" @pick="pick" />
       </template>
       <div v-else-if="!reels?.length" class="none"><h2>Kho chưa có cuộn nào</h2><p>Thêm vài tấm, ảnh cùng một dịp sẽ tự vào chung một cuộn.</p><button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button></div>
-      <section v-for="(r, i) in list" :id="`r-${r.id}`" :key="r.id" :aria-labelledby="`h-${r.id}`">
+      <section v-for="r in list" :id="`r-${r.id}`" :key="r.id" :aria-labelledby="`h-${r.id}`">
         <div class="head">
-          <div><h2 :id="`h-${r.id}`">{{ reelTitle(r) }}</h2><p class="soft">{{ r.kind === 'undated' ? '' : `${dateRange(r.first, r.last)}, ` }}{{ r.total }} tấm</p></div>
-          <button v-if="picking" type="button" class="btn" @click="pickAll(i)">Chọn cả cuộn</button>
+          <div><h2 :id="`h-${r.id}`">{{ reelTitle(r) }}</h2><p class="soft">{{ r.kind === 'undated' ? '' : `${dateRange(r.first, r.last)}, ` }}{{ countOf(r) }}</p></div>
+          <button v-if="picking" type="button" class="btn" @click="pickAll(r.id)">Chọn cả cuộn</button>
           <NuxtLink v-else :to="{ path: '/', query: { cuon: r.id } }" class="btn">Bày lên bàn</NuxtLink>
         </div>
-        <ReelSection ref="sections" :source="{ reel: r.id }" :total="r.total" :cols="cols" :row-h="rowH" :picking="picking" :picked="picked" :hidden="lifted" :version="version" @open="open" @more="more" @pick="pick" />
+        <ReelSection :ref="el => keepSection(r.id, el)" :source="{ reel: r.id }" :total="r.total" :cols="cols" :row-h="rowH" :picking="picking" :picked="picked" :hidden="lifted" :version="version" @open="open" @more="more" @pick="pick" />
       </section>
-      <NuxtLink v-if="!term" to="/thung-rac" class="btn">Thùng rác</NuxtLink>
+      <NuxtLink v-if="!filtering" to="/thung-rac" class="btn">Thùng rác</NuxtLink>
     </div>
 
     <div v-if="picking" class="acts" role="toolbar" aria-label="Việc với các tấm đã chọn">
@@ -156,7 +192,7 @@ const list = computed(() => term.value ? [] : reels.value ?? [])
     <SheetDialog ref="placeSheet" title="Sửa nơi chụp">
       <form @submit.prevent="setPlace"><label for="many-place">Nơi chụp cho {{ picked.size }} tấm</label><input id="many-place" v-model="place" class="field" maxlength="120" autocomplete="off"><button class="btn main save" :disabled="busy">Lưu nơi chụp</button></form>
     </SheetDialog>
-    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @lifted="lifted = $event" @closed="closed" />
+    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @lifted="lifted = $event" @closed="closed" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
     <UploadGate ref="gate" /><UploadTray @see="router.push({ path: '/', query: { cuon: $event } })" /><UndoNotice ref="notice" />
   </main>
@@ -167,6 +203,8 @@ const list = computed(() => term.value ? [] : reels.value ?? [])
 .top { position: sticky; top: 0; z-index: var(--z-nav); display: flex; gap: 8px; align-items: center; padding: calc(12px + env(safe-area-inset-top)) var(--gutter) 12px; background: var(--glass); border-bottom: 1px solid var(--rule); }
 .find { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; } .jump { width: 190px; min-height: 44px; padding: 8px; font: var(--text-label); }
 .rolls { padding: 0; margin: 20px var(--gutter) 140px; }
+.sift { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px; margin: -4px; } .sift .btn { flex: none; } .sift .field { width: auto; flex: none; min-height: 44px; padding: 8px 10px; font: var(--text-label); }
+.dense { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin: 0 0 8px; min-height: 44px; font: var(--text-small); } .dense input { width: 130px; height: 44px; accent-color: var(--ink); }
 section { margin-bottom: 44px; scroll-margin-top: 84px; }
 .head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 12px; } h2 { font: var(--text-title); font-stretch: var(--wdth-title); overflow-wrap: anywhere; }
 .rolls > h2 { margin-bottom: 16px; }
@@ -177,7 +215,7 @@ section { margin-bottom: 44px; scroll-margin-top: 84px; }
 h3 { font: var(--text-label); margin: 24px 0 8px; } .row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 200px; } .save { margin-top: 16px; }
 .targets .btn { width: 100%; justify-content: space-between; margin-bottom: 6px; white-space: normal; text-align: left; gap: 12px; } .targets span { font: var(--text-small); color: var(--ink-soft); }
 @media (max-width: 760px) {
-  .top { flex-wrap: wrap; padding-inline: 12px; } .find { order: 5; flex: 1 1 55%; } .jump { order: 6; flex: 0 1 38%; width: auto; } .top .main { margin-left: auto; } .top .btn { padding: 0 12px; }
+  .top { flex-wrap: wrap; padding-inline: 12px; } .find { order: 5; flex: 1 1 50%; } .jump { order: 6; flex: 0 0 108px; width: 108px; } .top .main { margin-left: auto; } .top .btn { padding: 0 12px; }
   .rolls { margin-inline: 12px; } section { scroll-margin-top: 136px; }
   .acts { flex-wrap: wrap; padding-inline: 12px; } .acts strong { flex: 1 0 100%; } .acts .btn { padding: 0 10px; flex: 1 0 auto; }
 }

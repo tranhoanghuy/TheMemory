@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import exifr from 'exifr'
 import sharp, { type Sharp } from 'sharp'
-import { sniff } from '#shared/utils/limits'
+import { isVideo, sniff } from '#shared/utils/limits'
 
 export class BadImage extends Error {}
 const MAX_PIXELS = 120e6
@@ -35,7 +35,7 @@ export async function readMeta(buf: Buffer) {
 /** Tạo bản hiển thị. Bản gốc không bao giờ bị sửa; bản hiển thị không mang EXIF hay GPS. */
 export const develop = (buf: Buffer) => slot(async () => {
   const mime = sniff(buf)
-  if (!mime) throw new BadImage('type')
+  if (!mime || isVideo(mime)) throw new BadImage('type')
   try {
     let base: Sharp
     if (mime === 'image/heic') {
@@ -49,7 +49,7 @@ export const develop = (buf: Buffer) => slot(async () => {
       sharp(hi.data).resize(640, 640, { fit: 'inside', withoutEnlargement: true }).webp({ quality: 70 }).toBuffer(),
       sharp(hi.data).resize(12, 12, { fit: 'inside' }).webp({ quality: 40 }).toBuffer(),
     ])
-    return { mime, hi: hi.data, sm, width: hi.info.width, height: hi.info.height, blur: `data:image/webp;base64,${tiny.toString('base64')}`, sha256: createHash('sha256').update(buf).digest('hex') }
+    return { mime: mime as string, hi: hi.data, sm, width: hi.info.width, height: hi.info.height, blur: `data:image/webp;base64,${tiny.toString('base64')}`, sha256: createHash('sha256').update(buf).digest('hex') }
   }
   catch (e) {
     if (e instanceof BadImage) throw e

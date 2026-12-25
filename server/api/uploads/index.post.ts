@@ -7,7 +7,7 @@ export default defineEventHandler(async (event): Promise<UploadTicket | Duplicat
   const s = await requireMember(event), b = await readValidatedBody(event, v => Body.safeParse(v))
   if (!b.success) throw fail(422, 'bad_form')
   const { name, size, key, sha256 } = b.data, db = adminDb()
-  if (size > MAX_IMAGE) throw fail(413, 'too_big')
+  if (size > MAX_VIDEO) throw fail(413, 'too_big')
   if (sha256) {
     const dup = await db.from('memories').select('id').eq('couple_id', s.coupleId).eq('sha256', sha256).eq('status', 'ready').is('deleted_at', null).maybeSingle()
     if (dup.data) return { duplicateOf: dup.data.id }

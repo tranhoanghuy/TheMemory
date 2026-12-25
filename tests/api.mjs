@@ -1,5 +1,4 @@
-// Kiểm tra máy chủ với dữ liệu thật trên máy. Chạy: npm run local, build, start với .env.local rồi: node tests/api.mjs
-import { readFile } from 'node:fs/promises'
+// Kiểm tra máy chủ với dữ liệu thật trên máy. Chạy: npm run local, build, start với .env.local rồi: npm run test:api
 import { createHash, randomBytes } from 'node:crypto'
 import sharp from 'sharp'
 
@@ -68,7 +67,7 @@ ok('chưa đủ phần thì không cho ghép', (await a.post(`/api/uploads/${hal
 const rest = await a.upload(big, { key: 'resume-key' }); ok('tải tiếp từ chỗ dở', rest.status === 200 && rest.id === half.id && rest.resumed === 1, rest)
 ok('tệp giả ảnh bị từ chối', (await a.upload(Buffer.from('<html>không phải ảnh</html>'))).code === 'bad_type')
 ok('ảnh hỏng bị từ chối', (await a.upload(Buffer.concat([p1.subarray(0, 300), Buffer.from('rác')]))).code === 'bad_image')
-ok('quá 25MB bị từ chối', (await a.post('/api/uploads', { name: 'x', size: 26 * 1024 * 1024, key: 'abcdefgh2' })).status === 413)
+ok('quá 500MB bị từ chối', (await a.post('/api/uploads', { name: 'x', size: 501 * 1024 * 1024, key: 'abcdefgh2' })).status === 413)
 
 const { token } = (await a.post('/api/invite')).data
 ok('xem ai mời', (await b.get(`/api/invite?token=${token}`)).data.from === 'An')
@@ -85,7 +84,7 @@ ok('người ngoài không sửa, không ghi chú', (await x.req('PATCH', `/api/
 ok('người ngoài không đụng lượt tải', (await x.post(`/api/uploads/${m1.id}/complete`)).status === 404)
 ok('trang lạ gửi hộ bị chặn', (await a.req('POST', '/api/invite', {}, { origin: 'https://evil.example' })).code === 'bad_origin')
 // Đánh thẳng vào Supabase bằng khóa công khai và phiên của người lạ
-const env = Object.fromEntries((await readFile('.env.local', 'utf8')).split(/\r?\n/).filter(Boolean).map(l => [l.slice(0, l.indexOf('=')), l.slice(l.indexOf('=') + 1)]))
+const env = process.env
 const raw = decodeURIComponent([...x.jar].filter(([k]) => /auth-token([.][0-9]+)?$/.test(k)).sort().map(([, v]) => v).join('')).replace(/^base64-/, ''), jwt = JSON.parse(Buffer.from(raw, 'base64url')).access_token
 const rest_ = (p, o = {}) => fetch(`${env.SUPABASE_URL}/rest/v1/${p}`, { ...o, headers: { 'apikey': env.SUPABASE_ANON_KEY, 'authorization': `Bearer ${jwt}`, 'content-type': 'application/json', 'prefer': 'return=representation', ...o.headers } })
 ok('RLS: người lạ đọc ra rỗng', (await (await rest_('memories?select=id')).json()).length === 0 && (await (await rest_('notes?select=body')).json()).length === 0)
@@ -108,5 +107,29 @@ ok('tấm có ghi chú luôn được bày', (await a.get(`/api/reels/view?id=${
 const d2 = (await a.get(`/api/reels/view?id=${tr.data.reelId}&day=2025-06-02&size=20&from=20`)).data; ok('bày riêng một ngày, chia lượt', d2.total === 25 && d2.items.length === 5 && d2.items.every(i => i.date.startsWith('2025-06-02')), d2.items.length)
 await a.req('PATCH', `/api/reels/${u1.data.reelId}`, { title: 'Huế, tháng Ba', pinned: true }); const s1 = (await a.get('/api/reels/view')).data; ok('ghim và đổi tên cuộn', s1.reason === 'pinned' && s1.reel.title === 'Huế, tháng Ba')
 await a.req('PATCH', `/api/reels/${u1.data.reelId}`, { pinned: false }); ok('gợi ý ngày này năm xưa', (await a.get('/api/reels/view?today=2026-06-02')).data.reason === 'this_day')
+// Ảnh của một chuyến lên lộn xộn: ngày 1, ngày 4, rồi mới tới ngày 2 và 3
+const mixed = []; for (const d of ['01', '04', '02', '03']) mixed.push((await a.upload(await photo(`2022:08:${d} 10:00:00`, HUE, 300, 200))).data)
+const whole = (await a.get('/api/reels')).data.filter(r => r.first?.startsWith('2022-08')); ok('chuyến lên lộn xộn vẫn gộp thành một cuộn', whole.length === 1 && whole[0].total === 4, whole.map(r => r.total))
+// Kho phim
+const find = async (q, c = a) => (await c.get(`/api/memories?q=${encodeURIComponent(q)}`)).data
+ok('tìm không dấu', (await find('hue quen mang o')).items[0]?.id === m1.id && (await find('truong tien')).total === 1)
+ok('tìm theo tháng, số khớp trọn', (await find('thang 8 2022')).total === 4 && (await find('tháng 1 2022')).total === 0)
+ok('ký tự lạ không làm hỏng tìm kiếm', (await find('%_(*[')).total === 0)
+await a.req('PATCH', `/api/memories/${m1.id}`, { favorite: true }); const sift = async (f, c = a) => (await c.get(`/api/memories?${f}`)).data
+ok('lọc kết hợp', (await sift('thich=1')).total === 1 && (await sift('thich=1&nam=2022')).total === 0 && (await sift('nam=2022')).total === 4 && (await sift('loai=video')).total === 0 && (await sift('ai=1')).total === 0 && (await sift('trong=1&nam=2024')).items.every(m => !m.notes.length))
+ok('người lạ lọc ra rỗng', (await sift('nam=2024', x)).total === 0)
+ok('người lạ tìm ra rỗng', (await find('hue', x)).total === 0)
+const ids = mixed.map(v => v.memory.id), bulk = (b, c = a) => c.post('/api/memories/bulk', b)
+ok('người lạ không sửa hàng loạt được', (await bulk({ do: 'delete', ids }, x)).data.count === 0 && [404, 409].includes((await bulk({ do: 'move', ids, reel: whole[0].id }, x)).status))
+ok('sửa nơi chụp nhiều tấm', (await bulk({ do: 'place', ids, place: 'Lăng Cô' })).data.count === 4 && (await find('lang co')).total === 4)
+const to = (await bulk({ do: 'move', ids: ids.slice(0, 2), title: 'Hai ngày đầu' })).data.reelId, rs = (await a.get('/api/reels')).data
+ok('chuyển sang cuộn mới', rs.find(r => r.id === to)?.total === 2 && rs.find(r => r.id === whole[0].id)?.total === 2)
+await a.upload(await photo('2022:08:02 12:00:00', HUE, 300, 200)); ok('máy không tự gộp cuộn đã xếp tay', (await a.get('/api/reels')).data.filter(r => r.first?.startsWith('2022-08')).length === 2)
+const orig = await a.req('GET', `/api/memories/${m1.id}/original`); ok('tải đúng ảnh gốc', orig.status === 200)
+ok('chưa vào thùng rác thì không xóa hẳn được', (await bulk({ do: 'purge', ids: [ids[0]] })).data.count === 0)
+await bulk({ do: 'delete', ids: ids.slice(0, 3) }); ok('thùng rác', (await a.get('/api/memories?trash=1')).data.total === 3)
+ok('khôi phục', (await bulk({ do: 'restore', ids: [ids[1]] })).data.count === 1)
+const url0 = (await a.get('/api/memories?trash=1')).data.items.find(m => m.id === ids[0]).sm
+ok('xóa hẳn cả tệp', (await bulk({ do: 'purge', ids: [ids[0]] })).data.count === 1 && (await fetch(url0)).status === 404)
 ok('đăng xuất', (await a.post('/api/auth/logout')).status === 200 && (await a.get('/api/reels')).status === 401)
 console.log(bad ? `${bad} mục hỏng` : 'Tất cả đạt'); process.exitCode = bad ? 1 : 0

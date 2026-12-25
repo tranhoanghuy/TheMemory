@@ -2,8 +2,8 @@
 import { animate, motionValue } from 'motion-v'
 
 export interface Origin { cx: number, cy: number, w: number, h: number, tilt: number, mount: number }
-const props = defineProps<{ items: Slide[], names: string[], me?: 0 | 1, origin: (id: string) => Origin | null }>()
-const emit = defineEmits<{ lifted: [id: string | null], closed: [id: string], note: [m: Slide], edit: [m: Slide] }>()
+const props = defineProps<{ items: Slide[], names: string[], me?: 0 | 1, back?: string, origin: (id: string) => Origin | null }>()
+const emit = defineEmits<{ lifted: [id: string | null], closed: [id: string], note: [m: Slide], edit: [m: Slide], like: [m: Slide] }>()
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const stage = useTemplateRef<HTMLElement>('stage')
@@ -20,6 +20,8 @@ let from: Origin | null = null
 let reduced = false, closing = false
 let lift = parseSpring('')
 
+const broken = ref(false)
+watch(index, () => { broken.value = false })
 const fitted = (m: Slide) => { const k = Math.min(box.w / m.w, box.h / m.h); return { w: m.w * k, h: m.h * k } }
 
 function measure() {
@@ -142,6 +144,7 @@ function up(e: PointerEvent) {
   else spring(oy, 0, undefined, vy)
 }
 function key(e: KeyboardEvent) {
+  if ((e.target as HTMLElement).tagName === 'VIDEO') return // mũi tên trong video là tua
   if (e.key === 'ArrowRight') go(1)
   else if (e.key === 'ArrowLeft') go(-1)
   else return
@@ -150,7 +153,13 @@ function key(e: KeyboardEvent) {
 function resize() { if (index.value >= 0) { measure(); void nextTick(paint) } }
 onMounted(() => addEventListener('resize', resize))
 onBeforeUnmount(() => { removeEventListener('resize', resize); stops.forEach(s => s()) })
-watch(() => props.items, () => { if (index.value >= 0) void nextTick(paint) })
+// Danh sách có thể dài thêm về cả hai phía trong lúc xem: bám theo tấm, không bám theo số thứ tự
+watch(() => props.items, (now, old) => {
+  const id = old[index.value]?.id
+  if (!id) return
+  const at = now.findIndex(m => m.id === id)
+  if (at >= 0) { index.value = at; void nextTick(() => { paint(); center(false) }) }
+})
 defineExpose({ open, close: () => close() })
 </script>
 
@@ -159,8 +168,9 @@ defineExpose({ open, close: () => close() })
     <div class="glass" />
     <template v-if="item">
       <div class="bar fade">
-        <button type="button" class="btn" @click="close()">Đặt lại bàn</button>
+        <button type="button" class="btn" @click="close()">{{ back ?? 'Đặt lại bàn' }}</button>
         <span class="count" aria-live="polite">Tấm {{ index + 1 }} trên {{ items.length }}</span>
+        <button v-if="me !== undefined" type="button" class="btn like" :aria-pressed="item.favorite" @click="emit('like', item)"><svg viewBox="0 0 24 18" aria-hidden="true"><path d="M5 4C10 1 19 2 21 7 22 13 15 17 9 16 2 15 1 7 8 3" /></svg>Yêu thích</button>
         <div class="step">
           <button type="button" class="btn" :disabled="index === 0" @click="go(-1)">Tấm trước</button>
           <button type="button" class="btn" :disabled="index === items.length - 1" @click="go(1)">Tấm sau</button>
@@ -173,6 +183,10 @@ defineExpose({ open, close: () => close() })
         <img :src="items[i]!.hi" :alt="i === index ? altOf(items[i]!) : ''" crossorigin="anonymous" draggable="false" decoding="async" class="hi" :class="{ in: loaded.has(items[i]!.id) }" @load="loaded.add(items[i]!.id)">
         <img v-if="i === index" :src="items[i]!.sm" alt="" crossorigin="anonymous" class="pale" draggable="false">
       </figure>
+      <div v-if="item.video" class="film-play fade">
+        <video v-if="!broken" :key="item.id" :src="item.video.url" controls playsinline preload="metadata" :aria-label="altOf(item)" @error="broken = true" />
+        <p v-else>Máy này không phát được video này. <a :href="`/api/memories/${item.id}/original`" download>Tải video gốc</a></p>
+      </div>
       <section v-for="who in ([0, 1] as const)" :key="who" class="note fade" :class="who ? 'right' : 'left'">
         <template v-if="item.notes.some(n => n.by === who)">
           <h3>{{ names[who] }}</h3>
@@ -206,6 +220,7 @@ defineExpose({ open, close: () => close() })
 .bar { grid-area: 1 / 1 / 2 / 4; display: flex; align-items: center; gap: 20px; }
 .count { font: var(--text-small); color: var(--ink-soft); margin-left: auto; }
 .step { display: flex; gap: 8px; }
+.like { gap: 8px; } .like svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; } .like[aria-pressed="true"] { background: var(--glass); color: var(--ink); border-color: var(--wax); } .like[aria-pressed="true"] svg { stroke: var(--wax); stroke-width: 3; }
 .stage { grid-area: 2 / 2; touch-action: none; z-index: 1; cursor: grab; }
 .stage:active { cursor: grabbing; }
 .photo { position: fixed; left: 0; top: 0; margin: 0; background-size: cover; will-change: transform; box-shadow: var(--lift-2); }
@@ -214,6 +229,10 @@ defineExpose({ open, close: () => close() })
 /* Lúc còn trên bàn ảnh nhạt như phim chưa soi, càng nhấc lên càng đủ màu */
 .pale { filter: var(--film-rest); opacity: calc(1 - var(--p, 0)); }
 .mount { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--mount); border-radius: 3%; opacity: clamp(0, 1 - var(--p, 0) * 2.2, 1); box-shadow: var(--lift-1); }
+/* Đoạn phim được nhấc lên rồi chiếu ngay tại chỗ */
+.film-play { grid-area: 2 / 2; min-height: 0; min-width: 0; display: grid; place-items: center; pointer-events: none; }
+.film-play video { max-width: 100%; max-height: 100%; width: 100%; height: 100%; object-fit: contain; background: var(--film); pointer-events: auto; }
+.film-play p { background: var(--film); color: #F4EDE6; padding: 20px 24px; pointer-events: auto; } .film-play a { text-decoration: underline; text-underline-offset: 3px; display: inline-flex; min-height: 44px; align-items: center; }
 .note { align-self: center; pointer-events: none; } .note .btn { pointer-events: auto; }
 .write { margin-top: 12px; }
 .note.left { grid-area: 2 / 1; } .note.right { grid-area: 2 / 3; }
@@ -238,8 +257,8 @@ defineExpose({ open, close: () => close() })
   .viewer[open] { grid-template: calc(64px + env(safe-area-inset-top)) minmax(0, 52fr) auto auto auto / 1fr; padding: 0 0 calc(16px + env(safe-area-inset-bottom)); align-content: start; }
   .viewer[open] { grid-template-rows: calc(64px + env(safe-area-inset-top)) minmax(180px, 1fr) auto auto auto; }
   .bar { grid-area: 1 / 1; padding: env(safe-area-inset-top) 12px 0; gap: 8px; }
-  .count { display: none; } .step { margin-left: auto; }
-  .stage { grid-area: 2 / 1; }
+  .count { display: none; } .step { margin-left: auto; gap: 4px; } .bar .btn { padding: 0 10px; } .like svg { display: none; } .like[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--wax); }
+  .stage, .film-play { grid-area: 2 / 1; }
   .info { grid-area: 3 / 1; padding: 14px 16px 0; }
   .note { padding: 14px 16px 0; align-self: start; } .note:empty { display: none; }
   .note h3 { margin-bottom: 2px; } .note p { font-size: 1.1875rem; line-height: 1.4; }

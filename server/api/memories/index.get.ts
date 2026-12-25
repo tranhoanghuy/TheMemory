@@ -1,6 +1,6 @@
 import type { Memory } from '#shared/types/api'
 
-/** Tấm phim cho Kho phim: một đoạn của cuộn (reel), kết quả tìm (q), hoặc thùng rác (trash) */
+/** Tấm phim cho Kho phim: một đoạn của cuộn (reel), kết quả tìm và lọc, hoặc thùng rác (trash) */
 export default defineEventHandler(async (event): Promise<{ items: (Memory & { deleted?: string })[], total: number }> => {
   const s = await requireMember(event), q = getQuery(event)
   const from = Math.max(0, Math.floor(Number(q.from) || 0)), size = Math.min(120, Math.max(1, Math.floor(Number(q.size) || 60)))
@@ -11,8 +11,11 @@ export default defineEventHandler(async (event): Promise<{ items: (Memory & { de
     const rows = must(r)
     return { items: (await wrap(rows)).map((m, i) => ({ ...m, deleted: rows[i]!.deleted_at })), total: r.count ?? 0 }
   }
-  if (typeof q.q === 'string') {
-    const hits = must(await s.db.rpc('search_memories', { q: q.q.slice(0, 100), size, skip: from })) as { id: string, total: number }[]
+  if (!q.reel) {
+    const hits = must(await s.db.rpc('find_memories', {
+      q: String(q.q ?? '').slice(0, 100), y: /^\d{4}$/.test(String(q.nam)) ? Number(q.nam) : null, k: ['photo', 'video'].includes(String(q.loai)) ? q.loai : null,
+      who: q.ai === undefined ? null : s.people.find(p => p.slot === Number(q.ai))?.userId ?? null, fav: q.thich === '1', bare: q.trong === '1', size, skip: from,
+    })) as { id: string, total: number }[]
     if (!hits.length) return { items: [], total: 0 }
     const rows = must(await s.db.from('memories').select(MEMORY_COLS).in('id', hits.map(h => h.id))), at = new Map(rows.map(r => [r.id, r]))
     return { items: await wrap(hits.map(h => at.get(h.id)).filter(Boolean)), total: Number(hits[0]!.total) }

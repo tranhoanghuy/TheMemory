@@ -1,5 +1,6 @@
 <script setup lang="ts">
 useHead({ title: 'Cài đặt' })
+const { theme, toggle } = useLight()
 const me = useMe(), up = useUploads()
 const link = ref(''), error = ref(''), copied = ref(false), busy = ref(false)
 const partner = computed(() => me.value?.people?.find(p => p.slot !== me.value?.slot))
@@ -34,6 +35,11 @@ async function out() {
         </div>
       </template>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
+    </section>
+    <section>
+      <h2>Ánh sáng</h2>
+      <p>{{ theme === 'dark' ? 'Đang ở phòng tối, dịu mắt buổi đêm.' : 'Đèn bàn đang bật.' }}</p>
+      <button type="button" class="btn" @click="toggle">{{ theme === 'dark' ? 'Bật đèn bàn' : 'Vào phòng tối' }}</button>
     </section>
     <section>
       <h2>Tài khoản</h2>

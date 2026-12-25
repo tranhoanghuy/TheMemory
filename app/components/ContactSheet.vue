@@ -30,12 +30,13 @@ function key(e: KeyboardEvent, i: number) {
   <ul class="cut" :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }">
     <li v-for="(m, i) in items" :key="m.id">
       <button
-        type="button" class="tile" :data-id="m.id" :aria-pressed="picking ? picked.has(m.id) : undefined" :aria-label="`${altOf(m)}. ${caption(m)}`" :class="{ on: picked.has(m.id) }"
+        type="button" class="tile" :data-id="m.id" :aria-pressed="picking ? picked.has(m.id) : undefined" :aria-label="`${altOf(m)}. ${caption(m)}${m.favorite ? ', yêu thích' : ''}`" :class="{ on: picked.has(m.id) }"
         @pointerdown="down($event, m.id)" @pointerup="cancel" @pointercancel="cancel" @pointermove="$event.pointerType === 'touch' && Math.abs($event.movementY) > 3 && cancel()" @contextmenu="picking && $event.preventDefault()" @click="click($event, m.id)" @keydown="key($event, i)"
       >
-        <span class="shot" :style="{ backgroundImage: `url(${m.blur})`, visibility: hidden === m.id ? 'hidden' : undefined }"><img :src="m.sm" alt="" loading="lazy" decoding="async" crossorigin="anonymous" draggable="false"></span>
+        <span class="shot" :style="{ visibility: hidden === m.id ? 'hidden' : undefined }"><img :src="m.sm" alt="" loading="lazy" decoding="async" crossorigin="anonymous" draggable="false"></span>
         <span class="code"><b>{{ m.no }}</b><span>{{ label(m, i) }}</span><i v-if="m.notes.length" title="Có ghi chú" /></span>
-        <svg v-if="picked.has(m.id)" class="ring" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true"><path d="M9 12C30 3 78 3 92 11 97 28 96 50 90 61 66 68 28 67 9 60 3 44 4 22 13 9" /></svg>
+        <span v-if="picking" class="tick" :class="{ yes: picked.has(m.id) }" aria-hidden="true"><svg v-if="picked.has(m.id)" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" /></svg></span>
+        <svg v-if="m.favorite" class="wax" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true"><path d="M9 12C30 3 78 3 92 11 97 28 96 50 90 61 66 68 28 67 9 60 3 44 4 22 13 9" /></svg>
       </button>
     </li>
   </ul>
@@ -44,14 +45,16 @@ function key(e: KeyboardEvent, i: number) {
 <style scoped>
 .cut { display: grid; gap: 7px 0; }
 .tile { --p: 9px; position: relative; display: block; width: 100%; height: var(--tile-h); padding: 13px 2px 20px; border: 0; cursor: pointer; background: repeating-linear-gradient(90deg, transparent 0 4px, var(--perf-light) 4px calc(4px + 5px), transparent calc(4px + 5px) 14px) 0 3px / 100% 6px no-repeat, var(--film); color: var(--film-code); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
-.shot { display: block; height: 100%; background-size: cover; background-position: center; overflow: hidden; border-radius: 1px; }
-.shot img { width: 100%; height: 100%; object-fit: cover; }
+.shot { display: block; position: relative; height: 100%; overflow: hidden; border-radius: 1px; }
+/* Giữ đúng tỉ lệ ảnh: phần thừa là nền phim đen, như bản in tiếp xúc thật */
+.shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .code { position: absolute; left: 5px; right: 5px; bottom: 3px; display: flex; gap: 6px; align-items: center; font: var(--text-code); font-size: .6875rem; line-height: 14px; font-variant-numeric: tabular-nums; }
 .code b { font-weight: 500; } .code span { font-weight: 700; color: #F4EDE6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .code i { margin-left: auto; width: 14px; height: 4px; border-radius: 2px; background: #F2CD6B; transform: rotate(-8deg); }
 .tile:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--ink); z-index: 1; }
-.on .shot { opacity: .8; }
-/* Khoanh bút sáp, như người ta chọn ảnh trên bản in tiếp xúc */
-.ring { position: absolute; inset: 6px 0 12px; width: 100%; height: calc(100% - 18px); pointer-events: none; }
-.ring path { fill: none; stroke: #ff4a3d; stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.tile.on { background-color: #F4EDE6; background-image: none; color: #5b3a10; } .on .code span { color: #15110F; }
+.tick { position: absolute; right: 6px; top: 16px; width: 22px; height: 22px; border: 2px solid #fff; border-radius: 3px; background: rgb(20 17 15 / .6); } .tick.yes { background: #15110F; } .tick svg { display: block; fill: none; stroke: #fff; stroke-width: 2.4; }
+/* Yêu thích: khoanh bút sáp, như người ta chọn ảnh trên bản in tiếp xúc */
+.wax { position: absolute; inset: 6px 0 12px; width: 100%; height: calc(100% - 18px); pointer-events: none; }
+.wax path { fill: none; stroke: #ff4a3d; stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
 </style>

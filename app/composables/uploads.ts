@@ -1,5 +1,5 @@
 import type { DuplicateTicket, UploadResult, UploadTicket } from '#shared/types/api'
-import { MAX_IMAGE, sniff } from '#shared/utils/limits'
+import { isVideo, MAX_IMAGE, MAX_VIDEO, sniff } from '#shared/utils/limits'
 
 export type JobState = 'waiting' | 'sending' | 'offline' | 'developing' | 'done' | 'duplicate' | 'failed'
 export interface Job {
@@ -50,6 +50,26 @@ async function preview(file: File) {
   }
   catch { return null } // HEIC trên máy không đọc được: hiện khung phim chưa tráng
 }
+/** Ba khung hình rải đều trong video. Máy không giải mã được thì trả về rỗng, video vẫn vào kho. */
+async function videoFrames(file: File): Promise<string[]> {
+  const v = document.createElement('video'), src = URL.createObjectURL(file), out: string[] = []
+  const wait = (ev: string) => new Promise<void>((ok, no) => { const t = setTimeout(() => no(new Error('slow')), 8000); v.addEventListener(ev, () => { clearTimeout(t); ok() }, { once: true }); v.addEventListener('error', () => { clearTimeout(t); no(new Error('decode')) }, { once: true }) })
+  try {
+    v.muted = true; v.playsInline = true; v.preload = 'auto'
+    const ready = wait('loadeddata'); v.src = src; v.load(); await ready
+    const k = Math.min(1, 800 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas')
+    if (!v.videoWidth) return []
+    c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k)
+    for (const at of [0.08, 0.5, 0.9]) {
+      const seek = wait('seeked'); v.currentTime = (Number.isFinite(v.duration) ? v.duration : 1) * at; await seek
+      c.getContext('2d')!.drawImage(v, 0, 0, c.width, c.height)
+      out.push(c.toDataURL('image/jpeg', 0.82).split(',')[1]!)
+    }
+  }
+  catch { /* giữ những khung đã chụp được */ }
+  finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(src) }
+  return out
+}
 async function sha256(file: File) {
   if (!crypto.subtle) return undefined // chỉ có trên HTTPS và localhost; máy chủ vẫn tự kiểm tra trùng
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await file.arrayBuffer()))].map(v => v.toString(16).padStart(2, '0')).join('')
@@ -72,7 +92,7 @@ const rest = (ms: number, signal: AbortSignal) => new Promise<void>((ok) => {
   addEventListener('online', go); signal.addEventListener('abort', go)
 })
 
-async function send(j: Job, file: File, hash: string | undefined, signal: AbortSignal): Promise<UploadResult | DuplicateTicket> {
+async function send(j: Job, file: File, hash: string | undefined, frames: string[] | undefined, signal: AbortSignal): Promise<UploadResult | DuplicateTicket> {
   const t = await $fetch<UploadTicket | DuplicateTicket>('/api/uploads', { method: 'POST', body: { name: file.name || 'anh', size: file.size, key: hash ?? j.key, sha256: hash }, signal, retry: 0 })
   if (t.duplicateOf !== undefined) return t
   j.id = t.id
@@ -86,7 +106,7 @@ async function send(j: Job, file: File, hash: string | undefined, signal: AbortS
     base += size(n); j.sent = j.safe = base
   }
   j.state = 'developing'
-  return $fetch<UploadResult>(`/api/uploads/${t.id}/complete`, { method: 'POST', body: {}, signal, retry: 0 })
+  return $fetch<UploadResult>(`/api/uploads/${t.id}/complete`, { method: 'POST', body: frames ? { frames, tz: Intl.DateTimeFormat().resolvedOptions().timeZone } : {}, signal, retry: 0 })
 }
 
 async function work(j: Job) {
@@ -94,14 +114,16 @@ async function work(j: Job) {
   live.set(j.key, stop)
   try {
     const head = new Uint8Array(await file.slice(0, 16).arrayBuffer())
-    if (!sniff(head)) throw new Stop(/^video\//.test(file.type) ? 'video' : 'bad_type')
-    if (file.size > MAX_IMAGE) throw new Stop('too_big')
-    j.preview ??= await preview(file)
-    const hash = await sha256(file)
+    const mime = sniff(head), video = isVideo(mime)
+    if (!mime) throw new Stop('bad_type')
+    if (file.size > (video ? MAX_VIDEO : MAX_IMAGE)) throw new Stop('too_big')
+    const frames = video ? await videoFrames(file) : undefined
+    j.preview ??= video ? frames![0] ? `data:image/jpeg;base64,${frames![0]}` : null : await preview(file)
+    const hash = file.size > MAX_IMAGE ? undefined : await sha256(file) // tệp lớn thì để máy chủ băm, khỏi đọc cả vào bộ nhớ
     for (let tries = 0; ; tries++) {
       try {
         if (!navigator.onLine) throw new Error('offline')
-        const r = await send(j, file, hash, signal)
+        const r = await send(j, file, hash, frames, signal)
         if (r.duplicateOf !== undefined || !('memory' in r)) { j.state = 'duplicate'; j.id = r.duplicateOf ?? null }
         else { j.state = 'done'; j.id = r.memory!.id; j.reelId = r.reelId ?? null; arrivals.value++ }
         break
@@ -123,7 +145,7 @@ async function work(j: Job) {
     const code = e instanceof Stop ? e.message : 'unknown'
     j.state = 'failed'
     j.error = messages[code] ?? 'Mạng chập chờn nên chưa gửi được.'
-    j.canRetry = !['video', 'bad_type', 'too_big', 'bad_image'].includes(code)
+    j.canRetry = !['bad_video', 'bad_type', 'too_big', 'bad_image'].includes(code)
     if (!j.canRetry) await forgetFile(j.key)
   }
   finally { live.delete(j.key); pump() }

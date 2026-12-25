@@ -2,7 +2,7 @@
 import { chromium } from 'playwright-core'
 
 const URL_ = process.env.URL ?? 'http://localhost:4311/demo', OUT = process.argv[2]
-const browser = await chromium.launch({ channel: 'msedge', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] })
+const browser = await chromium.launch({ channel: process.platform === 'win32' ? 'msedge' : 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] })
 let bad = 0
 const ok = (name, pass, extra = '') => { if (!pass) bad++; console.log(`${pass ? 'ĐẠT ' : 'HỎNG'} ${name} ${extra}`) }
 async function page(opts, query = '', seen = true) {

@@ -4,7 +4,7 @@ import { chromium } from 'playwright-core'
 import sharp from 'sharp'
 
 const U = process.env.URL ?? 'http://localhost:4311', OUT = process.argv[2], HEIC = process.argv[3]
-const browser = await chromium.launch({ channel: 'msedge', args: ['--enable-gpu', '--ignore-gpu-blocklist', '--use-angle=d3d11'] })
+const browser = await chromium.launch({ channel: process.platform === 'win32' ? 'msedge' : 'chrome', args: ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] })
 let bad = 0, n = 0
 const ok = (name, pass, extra = '') => { if (!pass) bad++; console.log(`${pass ? 'ĐẠT ' : 'HỎNG'} ${name} ${pass ? '' : extra}`) }
 const shot = (p, name) => OUT && p.screenshot({ path: `${OUT}/${name}.png` })
@@ -49,7 +49,7 @@ await idle(p)
 quiet = true
 await pick(p, [a1, await photo('2024:03:14 09:00:00'), await photo('2024:03:15 09:00:00'), { name: 'ghi-am.txt', mimeType: 'text/plain', buffer: Buffer.from('không phải ảnh nào hết') }, { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.from('0000ftypisom0000000000') }, ...(HEIC ? [HEIC].map(f => f) : [])].filter(f => typeof f !== 'string'))
 await idle(p); await p.waitForTimeout(900); quiet = false
-const tray = await p.locator('.tray').innerText(); ok('khay báo trùng, báo lỗi từng tệp', /2 tấm có sẵn|1 tấm có sẵn/.test(tray) && tray.includes('Chỉ nhận ảnh') && tray.includes('Video chưa thêm'), tray); await shot(p, 'tray')
+const tray = await p.locator('.tray').innerText(); ok('khay báo trùng, báo lỗi từng tệp', /2 tấm có sẵn|1 tấm có sẵn/.test(tray) && tray.includes('Chỉ nhận ảnh') && tray.includes('Tệp video bị hỏng'), tray); await shot(p, 'tray')
 if (HEIC) { await btn(p, 'Dọn khay').click(); await pick(p, HEIC); await idle(p); const t = await p.locator('.tray').innerText(); ok('nhận HEIC', t.includes('Đã vào kho'), t); await shot(p, 'heic') }
 await btn(p, 'Dọn khay').click()
 ok('chuyến nhiều ngày có dải ngày', await p.locator('.strip button').count() === 3); await p.waitForTimeout(300); await shot(p, 'table')
@@ -87,8 +87,8 @@ const t1 = Date.now(); await pick(p, trip); await p.waitForTimeout(1500); await 
 await btn(p, 'Xem cuộn vừa thêm').click(); await p.waitForTimeout(1500)
 ok('chuyến dài: 60 tấm tiêu biểu, 4 ngày', await p.locator('.world .slide').count() === 60 && await p.locator('.strip button').count() === 5); await shot(p, 'trip')
 await p.locator('.strip button').nth(2).click(); await p.waitForTimeout(1500); ok('bày một ngày', await p.locator('.world .slide').count() === 17); await shot(p, 'trip-day')
-await btn(p, 'Đổi cuộn').click(); await p.locator('.side li').first().waitFor(); await p.getByLabel('Tên cuộn đang bày').fill('Huế, mùa sen'); await btn(p, 'Lưu tên').click(); await p.waitForTimeout(700); await shot(p, 'drawer')
-ok('đổi tên cuộn', (await p.locator('.side li').first().innerText()).includes('Huế, mùa sen')); await btn(p, 'Đóng').click()
+await btn(p, 'Đổi cuộn').click(); await p.locator('.side li').first().waitFor(); await p.getByLabel('Tên cuộn đang bày').fill('Huế, mùa sen'); await btn(p, 'Lưu tên').click(); const renamed = await p.locator('.side li').first().getByText('Huế, mùa sen').waitFor({ timeout: 10000 }).then(() => true, () => false); await shot(p, 'drawer')
+ok('đổi tên cuộn', renamed); await btn(p, 'Đóng').click()
 await btn(p, 'Vào phòng tối').click(); await p.waitForTimeout(500); await shot(p, 'trip-dark'); await btn(p, 'Bật đèn bàn').click()
 
 // Người ấy, trên điện thoại
