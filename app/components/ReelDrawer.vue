@@ -42,6 +42,7 @@ defineExpose({ open })
       </li>
     </ol>
     <p v-else-if="!error" class="wait">Đang lấy các cuộn phim</p>
+    <NuxtLink to="/thu" class="btn set">Thư hẹn ngày</NuxtLink>
     <NuxtLink to="/settings" class="btn set">Cài đặt</NuxtLink>
   </SheetDialog>
 </template>

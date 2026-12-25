@@ -59,4 +59,8 @@ export async function signDownload(key: string, name: string) {
 export const getRange = async (key: string, from: number, to: number) => Buffer.from(await (await call(key, { headers: { range: `bytes=${from}-${to}` } })).arrayBuffer())
 export const getStream = async (key: string) => (await call(key)).body as unknown as AsyncIterable<Uint8Array>
 /** Link phát video: tệp gốc lưu không kèm loại, nên nêu rõ để Safari chịu phát */
-export async function signVideo(key: string) { return signFloored(key, { 'response-content-type': 'video/mp4' }) }
+export const signMedia = (key: string, mime: string) => signFloored(key, { 'response-content-type': mime })
+export const signVideo = (key: string) => signMedia(key, 'video/mp4')
+export const signPut = async (key: string) => (await aws().sign(url(key, { 'X-Amz-Expires': '3600' }), { method: 'PUT', aws: { signQuery: true } })).url
+/** Số byte đang có trên kho; chưa có tệp thì là 0 */
+export const sizeOf = (key: string) => call(key, { method: 'HEAD' }).then(r => Number(r.headers.get('content-length')), (e) => { if (e.status === 404) return 0; throw e })

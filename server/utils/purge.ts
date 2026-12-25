@@ -20,4 +20,6 @@ export async function sweep() {
     await deleteObject(key)
     ran(await db.from('memories').delete().eq('id', r.id))
   }
+  const unsent = must(await db.from('letters').select('id, couple_id').is('sealed_at', null).lt('created_at', ago(7)).limit(500))
+  for (const r of unsent) { await deleteObject(letterKey(r.couple_id, r.id)); ran(await db.from('letters').delete().eq('id', r.id)) }
 }

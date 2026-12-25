@@ -22,6 +22,9 @@ export type ReelReason = 'pinned' | 'this_day' | 'latest' | 'chosen'
 export interface ReelDay { day: string | null, total: number }
 /** picked: cuộn dài hơn sức chứa của bàn nên chỉ bày tấm tiêu biểu */
 export interface ReelPage { reel: ReelInfo | null, reason: ReelReason, days: ReelDay[], day: string | null, picked: boolean, from: number, total: number, items: Memory[] }
+export interface LetterInfo { id: string, by: 0 | 1, opensOn: string, days: number, opened: boolean }
+export interface LetterList { draft: { text: string, opensOn: string | null } | null, items: LetterInfo[] }
+export interface Letter { id: string, by: 0 | 1, opensOn: string, sealedOn: string, kind: 'text' | 'audio' | 'video', text: string | null, url: string | null }
 export interface UploadTicket { id: string, partSize: number, done: number[], duplicateOf?: undefined }
 export interface DuplicateTicket { duplicateOf: string }
 export interface UploadResult { memory?: Memory, reelId?: string | null, duplicateOf?: string }

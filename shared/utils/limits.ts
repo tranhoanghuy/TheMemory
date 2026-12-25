@@ -1,5 +1,6 @@
 export const MAX_IMAGE = 25 * 1024 * 1024
 export const MAX_VIDEO = 500 * 1024 * 1024
+export const MAX_LETTER = 150 * 1024 * 1024 // 5 phút video ở mức trình duyệt được yêu cầu quay
 export const PART_SIZE = 5 * 1024 * 1024 // mức nhỏ nhất S3 và R2 cho phép
 export const TABLE_MAX = 60
 export const TABLE_MAX_PHONE = 20

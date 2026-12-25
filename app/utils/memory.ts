@@ -42,6 +42,9 @@ export const messages: Record<string, string> = {
   bad_image: 'Tệp ảnh bị hỏng, không đọc được.',
   duplicate: 'Tấm y hệt đang có trên kho rồi.',
   not_found: 'Không tìm thấy. Có thể tấm này đã bị xóa.',
+  bad_letter: 'Thư cần có nội dung và một ngày mở từ ngày mai trở đi.',
+  sealed: 'Thư này chưa tới ngày mở.',
+  incomplete: 'Bản ghi chưa lên kho đủ. Hãy niêm phong lại.',
   storage: 'Kho ảnh chưa trả lời.',
 }
 export const codeOf = (e: unknown) => (e as { data?: { data?: { code?: string } } })?.data?.data?.code

@@ -81,6 +81,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
       <template #top>
         <button v-if="reel" type="button" class="btn" @click="drawer?.open()">Đổi cuộn</button>
         <NuxtLink v-if="reel" to="/kho" class="btn">Kho phim</NuxtLink>
+        <NuxtLink to="/thu" class="btn" :class="{ wide: reel }">Thư</NuxtLink>
         <button v-if="reel" type="button" class="btn main add" @click="gate?.pick()">Thêm ảnh</button>
         <NuxtLink to="/settings" class="btn" :class="{ wide: reel }">Cài đặt</NuxtLink>
       </template>
