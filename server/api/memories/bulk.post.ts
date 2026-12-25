@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { RecallChange } from '#shared/types/api'
 
 const ids = z.array(z.uuid()).min(1).max(500)
 const Body = z.discriminatedUnion('do', [
@@ -9,6 +10,7 @@ const Body = z.discriminatedUnion('do', [
     items: z.array(z.object({ id: z.uuid(), reel: z.uuid().nullable(), place: z.string().max(120).nullable(), place_from: z.enum(['gps', 'user']).nullable(), taken_at: z.string().max(40).nullable(), taken_from: z.string().max(20).nullable() })).min(1).max(500),
     reels: z.array(z.object({ id: z.uuid(), kind: z.enum(['auto', 'undated']), title: z.string().max(80).nullable(), pinned: z.boolean(), by_hand: z.boolean() })).max(501),
   }) }),
+  z.object({ do: z.literal('recall'), ids, recall: z.boolean() }),
   z.object({ do: z.literal('move'), ids, reel: z.uuid().optional(), title: z.string().trim().max(80).optional() }),
 ])
 /** Sửa nhiều tấm một lần. RLS vẫn lọc: mã của người khác lọt vào danh sách cũng không có tác dụng. */
@@ -21,6 +23,7 @@ export default defineEventHandler(async (event) => {
   const was = b.do === 'move' || b.do === 'place' || b.do === 'date' ? must(await s.db.rpc('before_edit', { ids: b.ids, target: b.do === 'move' ? b.reel ?? null : null })) : undefined
   if (b.do === 'date') return { count: must(await s.db.rpc('set_day', { ids: b.ids, new_day: b.date })) as number, was }
   if (b.do === 'move') return { was, reelId: must(await s.db.rpc('move_to_reel', { ids: b.ids, target: b.reel ?? null, new_title: b.title ?? null })) as string }
+  if (b.do === 'recall') return must(await s.db.rpc('set_recall', { ids: b.ids, wanted: b.recall })) as RecallChange
   if (b.do === 'purge') return purge(s.coupleId, b.ids)
   if (b.do === 'restore') { // từng tấm một: tấm nào đã có bản y hệt trong kho thì để lại thùng rác
     let count = 0, purging = 0
@@ -33,5 +36,5 @@ export default defineEventHandler(async (event) => {
     return { count, purging }
   }
   const set = b.do === 'delete' ? { deleted_at: new Date().toISOString() } : { place: b.place || null, place_from: b.place ? 'user' : null }
-  return { count: must(await s.db.from('memories').update(set).in('id', b.ids).select('id')).length, was }
+  return { count: (await inParts(b.ids, async part => must(await s.db.from('memories').update(set).in('id', part).select('id')))).length, was }
 })

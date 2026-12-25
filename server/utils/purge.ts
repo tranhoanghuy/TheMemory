@@ -19,7 +19,7 @@ async function each<T extends { id: string }>(rows: T[], work: (r: T) => Promise
 /** Xóa hẳn tệp và dữ liệu của những tấm đã nằm trong thùng rác. Tấm chưa xóa thì không đụng tới. */
 export async function purge(couple: string, ids: string[]) {
   // Đánh dấu tất cả trước khi xóa tệp đầu tiên: từ đây không khôi phục được, và lượt dọn sẽ làm nốt nếu đứt giữa chừng
-  const rows = must(await adminDb().from('memories').update({ purging_at: new Date().toISOString() }).eq('couple_id', couple).in('id', ids).not('deleted_at', 'is', null).select('id'))
+  const at = new Date().toISOString(), rows = await inParts(ids, async part => must(await adminDb().from('memories').update({ purging_at: at }).eq('couple_id', couple).in('id', part).not('deleted_at', 'is', null).select('id')))
   const failed = await each(rows, r => erase('memories', r.id, filesOf(couple, r.id).map(eraseObject)))
   return { count: rows.length - failed, failed }
 }

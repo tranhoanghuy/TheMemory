@@ -28,6 +28,7 @@ async function keepSince(v: string | null) {
 }
 const api = useApi(), asker = useTemplateRef<InstanceType<typeof AskDialog>>('asker')
 const { data: use, error: useBad, refresh: reuse } = useAsyncData('usage', () => api<Usage>('/api/export'), { lazy: true, server: false }), { data: links, error: linksBad, refresh: relink } = await useAsyncData('shares', () => api<ShareInfo[]>('/api/shares'))
+const { data: hush } = useAsyncData('hush', () => api<{ total: number }>('/api/memories', { query: { hidden: 1, size: 1 } }), { lazy: true, server: false })
 const full = computed(() => use.value ? (use.value.photo + use.value.video) / use.value.limit : 0), trouble = ref('')
 watch(up.active, (n) => { if (!n) void reuse() })
 async function revoke(id: string) { trouble.value = ''; try { await $fetch(`/api/shares/${id}`, { method: 'DELETE' }) } catch (e) { trouble.value = say(e) } await relink() }
@@ -96,6 +97,11 @@ async function out() {
       <p v-else-if="!links?.length">Chưa có link nào. Trong Kho phim, chọn vài tấm rồi bấm Chia sẻ.</p>
       <ul v-else class="lines"><li v-for="l in links" :key="l.id"><span>{{ l.title }}<small>{{ l.total }} tấm, còn {{ l.days }} ngày</small></span><button type="button" class="btn" :aria-label="`Thu hồi link ${l.title}`" @click="revoke(l.id)">Thu hồi</button></li></ul>
       <p v-if="trouble" class="error" role="alert">{{ trouble }}</p>
+    </section>
+    <section>
+      <h2>Những tấm không gợi lại</h2>
+      <p>{{ hush?.total ? `Có ${hush.total} tấm không được gợi lại, với cả hai người.` : hush ? 'Chưa có tấm nào. Mọi ảnh đều có thể được gợi lại đúng ngày này năm sau.' : 'Tấm nào hai đứa không muốn gặp lại bất chợt thì nằm ở đây.' }}</p>
+      <NuxtLink to="/khong-goi-lai" class="btn">Xem những tấm này</NuxtLink>
     </section>
     <section>
       <h2>Ánh sáng</h2>

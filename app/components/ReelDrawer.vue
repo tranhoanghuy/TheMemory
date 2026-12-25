@@ -3,7 +3,7 @@ import type { SheetDialog } from '#components'
 import type { ReelInfo } from '#shared/types/api'
 
 const props = defineProps<{ current: ReelInfo | null }>()
-const emit = defineEmits<{ pick: [id: string], changed: [] }>()
+const emit = defineEmits<{ pick: [id: string], changed: [], forget: [id: string] }>()
 const sheet = useTemplateRef<InstanceType<typeof SheetDialog>>('sheet')
 const reels = ref<ReelInfo[] | null>(null), error = ref(''), name = ref(''), busy = ref(false)
 
@@ -31,6 +31,9 @@ defineExpose({ open })
         <button class="btn" :disabled="busy || name.trim() === (current.title ?? '')">Lưu tên</button>
       </div>
       <button type="button" class="btn pin" :aria-pressed="current.pinned" :disabled="busy" @click="change({ pinned: !current.pinned })">{{ current.pinned ? 'Đang ghim: mở web là thấy cuộn này' : 'Ghim: mở web là thấy cuộn này' }}</button>
+      <button type="button" class="btn pin" @click="emit('forget', current.id)">Đừng gợi lại cả cuộn</button>
+      <p class="why">Cả hai người sẽ không được gợi lại các tấm đang có trong cuộn. Ảnh thêm vào sau vẫn được gợi.</p>
+      <p class="why"><NuxtLink to="/khong-goi-lai">Xem những tấm không gợi lại</NuxtLink></p>
     </form>
     <p v-if="error" class="error" role="alert">{{ error }} <button type="button" class="btn" @click="load">Tải lại</button></p>
     <ol v-if="reels">
@@ -49,12 +52,13 @@ defineExpose({ open })
 <style scoped>
 .now { padding-bottom: 20px; margin-bottom: 12px; border-bottom: 1px solid var(--rule); }
 .row { display: flex; gap: 8px; } .row .field { flex: 1; min-width: 0; }
-.pin { margin-top: 10px; white-space: normal; text-align: left; }
+.pin { margin: 10px 8px 0 0; white-space: normal; text-align: left; }
 li button { display: flex; gap: 16px; align-items: center; width: 100%; padding: 8px; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
 li button:hover { background: var(--glass-dim); }
 li button[aria-current="true"] { box-shadow: inset 4px 0 0 var(--wax); }
 li img { flex: none; width: 108px; height: 72px; object-fit: cover; border: 5px solid var(--film); border-left-width: 2px; border-right-width: 2px; background: var(--film); }
 li span span, li strong { display: block; } li strong { font: var(--text-label); }
 li span span { font: var(--text-small); color: var(--ink-soft); }
+.why { margin-top: 8px; font: var(--text-small); color: var(--ink-soft); } .why a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 .wait { color: var(--ink-soft); } .set { margin-top: 20px; display: flex; gap: 8px; }
 </style>

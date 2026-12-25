@@ -105,6 +105,16 @@ function undoable(text: string) {
     await renew()
   })
 }
+async function hush() {
+  busy.value = true
+  try {
+    const r = await recallMany([...picked.value], false)
+    stop()
+    notice.value?.show(hiddenText(r), r.ids.length ? () => void recallMany(r.ids, true).then(() => notice.value?.show('Đã gợi lại như cũ'), e => notice.value?.show(say(e))) : undefined)
+  }
+  catch (e) { notice.value?.show(say(e)) }
+  finally { busy.value = false }
+}
 const title = ref(''), place = ref(''), day = ref('')
 async function move(reel?: string) { const n = picked.value.size; if (await bulk({ do: 'move', ...(reel ? { reel } : { title: title.value }) })) { moveSheet.value?.close(); title.value = ''; undoable(`Đã chuyển ${n} tấm`) } }
 async function setPlace() { const n = picked.value.size; if (await bulk({ do: 'place', place: place.value })) { placeSheet.value?.close(); place.value = ''; undoable(`Đã sửa nơi chụp của ${n} tấm`) } }
@@ -213,6 +223,7 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="placeSheet?.open()">Sửa ngày, nơi chụp</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="download">Tải ảnh gốc</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="share">Chia sẻ</button>
+      <button type="button" class="btn" :disabled="!picked.size || busy" @click="hush">Đừng gợi lại</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="removeMany">Xóa {{ picked.size || '' }} tấm</button>
       <button type="button" class="btn" @click="stop">Thôi chọn</button>
     </div>

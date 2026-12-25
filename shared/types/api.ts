@@ -39,6 +39,8 @@ export interface SharedPage { title: string, by: string, days: number, total: nu
 export interface Usage { photo: number, video: number, limit: number, years: { year: number | null, total: number, bytes: number }[]
   /** Thư theo mắt của chính mình: đã mở, tới ngày mà chưa mở, chưa tới ngày */
   letters: { opened: number, unopened: number, sealed: number } }
+/** ids: những tấm thật sự đổi, để hoàn tác. waiting: số tấm chờ tráng bị bỏ qua. */
+export interface RecallChange { ids: string[], count: number, waiting: number }
 export interface Recall { memory: Memory, reelId: string, years: number }
 export interface UploadTicket { id: string, partSize: number, done: number[], duplicateOf?: undefined }
 export interface DuplicateTicket { duplicateOf: string }

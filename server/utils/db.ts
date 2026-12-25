@@ -57,3 +57,10 @@ export const uuid = (v: unknown) => {
   if (typeof v === 'string' && /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v)) return v
   throw fail(404, 'not_found')
 }
+
+/** Danh sách mã nằm trên địa chỉ gọi tới database, quá khoảng 200 mã là bị từ chối. Chia nhỏ rồi gộp kết quả. */
+export async function inParts<T>(ids: string[], ask: (part: string[]) => Promise<T[]>) {
+  const all: T[] = []
+  for (let i = 0; i < ids.length; i += 100) all.push(...await ask(ids.slice(i, i + 100)))
+  return all
+}

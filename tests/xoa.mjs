@@ -1,7 +1,7 @@
 // Xóa hẳn khi kho tệp trục trặc. Cần npm run local và npm run build; tự bật máy chủ riêng ở 4312. Mất hơn một phút vì chờ lượt dọn thật.
 // Chạy: node --env-file=.env.local tests/xoa.mjs [thư mục ảnh chụp]
 import { spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { createServer, request } from 'node:http'
 import { createClient } from '@supabase/supabase-js'
 import { chromium } from 'playwright-core'
@@ -65,6 +65,12 @@ const r3 = await call('PATCH', `/api/memories/${a}`, { deleted: false }); ok('kh
 const direct = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, { auth: { persistSession: false } }); await direct.auth.signInWithPassword({ email, password })
 const e1 = (await direct.from('memories').update({ deleted_at: null }).eq('id', a).select()).error, e2 = (await direct.from('memories').update({ purging_at: null }).eq('id', a).select()).error
 ok('sửa thẳng database cũng không khôi phục, không bỏ dấu được', e1?.code === '23514' && e2?.code === '42501' && !!(await row(a)).deleted_at, [e1, e2])
+
+/* 500 tấm một lần, đúng mức tối đa của máy chủ */
+const { couple_id: mine } = await row(a), { data: { user } } = await direct.auth.getUser()
+const lots = Array.from({ length: 500 }, () => randomUUID()); await db.from('memories').insert(lots.map(id => ({ id, couple_id: mine, uploaded_by: user.id, status: 'ready', file_name: 'x.jpg', mime: 'image/jpeg', bytes: 1, client_key: id, sha256: id, width: 1, height: 1, blur: 'data:,' })))
+const l1 = await call('POST', '/api/memories/bulk', { do: 'place', ids: lots, place: 'Huế' }), l2 = await bulk('delete', lots), l3 = await bulk('purge', lots)
+ok('sửa, xóa, xóa hẳn được 500 tấm một lần', l1.data.count === 500 && l2.data.count === 500 && l3.data.count === 500 && l3.data.failed === 0, [l1, l2, l3].map(r => [r.status, r.data?.count]))
 
 /* Thùng rác nói rõ */
 await bulk('delete', [d]); await p.goto(`${U}/thung-rac`); await p.waitForLoadState('networkidle')
