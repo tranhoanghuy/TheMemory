@@ -124,6 +124,15 @@ ok('người lạ không sửa hàng loạt được', (await bulk({ do: 'delete
 ok('sửa nơi chụp nhiều tấm', (await bulk({ do: 'place', ids, place: 'Lăng Cô' })).data.count === 4 && (await find('lang co')).total === 4)
 const to = (await bulk({ do: 'move', ids: ids.slice(0, 2), title: 'Hai ngày đầu' })).data.reelId, rs = (await a.get('/api/reels')).data
 ok('chuyển sang cuộn mới', rs.find(r => r.id === to)?.total === 2 && rs.find(r => r.id === whole[0].id)?.total === 2)
+{
+  const view = async () => JSON.stringify([(await a.get('/api/reels')).data.map(r => [r.id, r.title, r.pinned, r.total]).sort(), (await sift('nam=2022')).items.map(m => [m.id, m.date, m.place])])
+  const old = await view(), all = (await sift('nam=2022')).items.map(m => m.id), undo = async r => (await bulk({ do: 'back', was: r.data.was })).data
+  const m = await bulk({ do: 'move', ids: all, title: 'Gộp hết' }); ok('chuyển hết thì cuộn cũ mất', !(await a.get('/api/reels')).data.some(r => r.id === to)); await undo(m); ok('hoàn tác dựng lại đúng cuộn cũ', await view() === old, [old, await view()])
+  const pl = await bulk({ do: 'place', ids: all, place: 'Chỗ khác' }); await undo(pl); ok('hoàn tác nơi chụp', await view() === old)
+  const d = await bulk({ do: 'date', ids: all, date: '2021-02-03' }), moved = (await sift('nam=2021')).items; ok('sửa ngày nhiều tấm, giữ giờ', moved.length === all.length && moved.every(v => v.date === '2021-02-03T10:00:00'), [all.length, moved.map(v => v.date), JSON.parse(old)[1]]); await undo(d); ok('hoàn tác ngày', await view() === old)
+  const steal = await bulk({ do: 'back', was: { ...pl.data.was, items: pl.data.was.items.map(v => ({ ...v, place: 'hack' })) } }, x); ok('người lạ không mượn hoàn tác để sửa được', (steal.status !== 200 || steal.data.count === 0) && await view() === old, steal)
+  ok('ngày sai thì từ chối', (await bulk({ do: 'date', ids: all, date: '2021-02-30' })).status === 422)
+}
 await a.upload(await photo('2022:08:02 12:00:00', HUE, 300, 200)); ok('máy không tự gộp cuộn đã xếp tay', (await a.get('/api/reels')).data.filter(r => r.first?.startsWith('2022-08')).length === 2)
 const orig = await a.req('GET', `/api/memories/${m1.id}/original`); ok('tải đúng ảnh gốc', orig.status === 200)
 ok('chưa vào thùng rác thì không xóa hẳn được', (await bulk({ do: 'purge', ids: [ids[0]] })).data.count === 0)

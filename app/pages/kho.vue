@@ -48,12 +48,12 @@ const filtering = ref(false)
 const sifting = ref(false), inSift = computed(() => Object.keys(filters.value).filter(k => k !== 'thich').length)
 watch(filters, () => void search())
 function clearAll() { typed.value = ''; year.value = kind.value = by.value = ''; fav.value = bare.value = false }
-const typed = ref(String(route.query.tim ?? '')), term = ref(''), found = ref(0), searching = ref(false)
+const typed = ref(String(route.query.tim ?? '')), term = ref(''), found = ref(0), foundKind = ref('tấm'), searching = ref(false)
 async function search() {
   const t = typed.value.trim()
   if (!t && !Object.keys(filters.value).length) { term.value = ''; filtering.value = false; return }
   searching.value = true
-  try { found.value = (await $fetch<{ total: number }>('/api/memories', { query: { ...filters.value, q: t, size: 1 } })).total; term.value = t; filtering.value = true; version.value++ }
+  try { found.value = (await $fetch<{ total: number }>('/api/memories', { query: { ...filters.value, q: t, size: 1 } })).total; term.value = t; foundKind.value = { video: 'video', photo: 'ảnh' }[kind.value] ?? 'tấm'; filtering.value = true; version.value++ }
   catch (e) { notice.value?.show(say(e)) }
   finally { searching.value = false }
 }
@@ -78,12 +78,14 @@ function pick(id: string, range: boolean, items: Slide[]) {
 async function pickAll(id: string) { const all = await sections.get(id)!.everything(); picking.value = true; picked.value = new Set([...picked.value, ...all.map(m => m.id)]) }
 function stop() { picking.value = false; picked.value = new Set(); anchor = '' }
 /** Máy chủ nhận tối đa 500 tấm mỗi lần */
+let was: unknown[] = []
 async function bulk(body: Record<string, unknown>, only?: string[]) {
   const ids = only ?? [...picked.value]
   busy.value = true
-  let last: { reelId?: string } = {}
+  let last: { reelId?: string, was?: unknown } = {}
+  was = []
   try {
-    for (let i = 0; i < ids.length; i += 500) { last = await $fetch('/api/memories/bulk', { method: 'POST', body: { ...body, ...(last.reelId ? { reel: last.reelId } : {}), ids: ids.slice(i, i + 500) } }) }
+    for (let i = 0; i < ids.length; i += 500) { last = await $fetch('/api/memories/bulk', { method: 'POST', body: { ...body, ...(last.reelId ? { reel: last.reelId } : {}), ids: ids.slice(i, i + 500) } }); if (last.was) was.unshift(last.was) }
     if (!only) stop() // hoàn tác thì giữ nguyên những tấm đang chọn dở
     await renew(); return true
   }
@@ -94,9 +96,19 @@ async function removeMany() {
   const ids = [...picked.value]
   if (await bulk({ do: 'delete' })) notice.value?.show(`Đã xóa ${ids.length} tấm`, () => void bulk({ do: 'restore' }, ids))
 }
-const title = ref(''), place = ref('')
-async function move(reel?: string) { if (await bulk({ do: 'move', ...(reel ? { reel } : { title: title.value }) })) { moveSheet.value?.close(); title.value = ''; notice.value?.show('Đã chuyển cuộn') } }
-async function setPlace() { if (await bulk({ do: 'place', place: place.value })) { placeSheet.value?.close(); place.value = ''; notice.value?.show('Đã sửa nơi chụp') } }
+/** Báo đã xong và mời hoàn tác; trả về theo thứ tự ngược với lúc sửa */
+function undoable(text: string) {
+  const back = was
+  notice.value?.show(text, async () => {
+    try { for (const w of back) await $fetch('/api/memories/bulk', { method: 'POST', body: { do: 'back', was: w } }); notice.value?.show('Đã trả về như cũ') }
+    catch (e) { notice.value?.show(say(e)) }
+    await renew()
+  })
+}
+const title = ref(''), place = ref(''), day = ref('')
+async function move(reel?: string) { const n = picked.value.size; if (await bulk({ do: 'move', ...(reel ? { reel } : { title: title.value }) })) { moveSheet.value?.close(); title.value = ''; undoable(`Đã chuyển ${n} tấm`) } }
+async function setPlace() { const n = picked.value.size; if (await bulk({ do: 'place', place: place.value })) { placeSheet.value?.close(); place.value = ''; undoable(`Đã sửa nơi chụp của ${n} tấm`) } }
+async function setDay() { const n = picked.value.size; if (await bulk({ do: 'date', date: day.value })) { placeSheet.value?.close(); day.value = ''; undoable(`Đã sửa ngày của ${n} tấm`) } }
 /* Đặt tên ngay tại cuộn */
 const nameSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('nameSheet'), naming = ref<ReelInfo | null>(null), newName = ref('')
 async function setName() {
@@ -131,8 +143,10 @@ function origin(id: string) {
 }
 let stale = false
 async function like(m: Slide) {
-  try { saved(await $fetch<Memory>(`/api/memories/${m.id}`, { method: 'PATCH', body: { favorite: !m.favorite } })) }
-  catch (e) { notice.value?.show(say(e)) }
+  const favorite = !m.favorite
+  saved({ ...m, favorite }) // khoanh ngay dưới tay, hỏng thì trả lại
+  try { await $fetch(`/api/memories/${m.id}`, { method: 'PATCH', body: { favorite } }) }
+  catch (e) { saved(m); notice.value?.show(say(e)) }
 }
 function saved(m: Memory) {
   if (items.value.find(v => v.id === m.id)?.date !== m.date) stale = true // đổi ngày thì có thể đổi cả cuộn
@@ -175,7 +189,7 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
       <p class="seek" role="status"><span v-if="searching">Đang tìm</span></p>
       <div v-if="error" class="none"><p>{{ say(error) }}</p><button type="button" class="btn" @click="refresh()">Tải lại</button></div>
       <template v-else-if="filtering">
-        <h2 role="status">{{ found ? `${found} tấm khớp${term ? ` “${term}”` : ' bộ lọc'}` : `Không có tấm nào khớp${term ? ` “${term}”` : ' bộ lọc'}` }}</h2>
+        <h2 role="status">{{ found ? `${found} ${foundKind} khớp${term ? ` “${term}”` : ' bộ lọc'}` : `Không có ${foundKind} nào khớp${term ? ` “${term}”` : ' bộ lọc'}` }}</h2>
         <p v-if="!found" class="soft">Thử tên nơi chụp, một chữ trong ghi chú, hoặc tháng và năm. Không cần gõ dấu.</p>
         <button v-if="!found" type="button" class="btn" @click="clearAll">Bỏ tìm và lọc</button>
         <ReelSection v-else :ref="el => keepSection('tim', el)" :source="{ ...filters, q: term }" :total="found" :cols="cols" :row-h="rowH" :picking="picking" :picked="picked" :hidden="lifted" :version="version" @open="open" @more="more" @pick="pick" />
@@ -196,7 +210,7 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
     <div v-if="picking" class="acts" role="toolbar" aria-label="Việc với các tấm đã chọn">
       <strong role="status">{{ picked.size ? `Đã chọn ${picked.size} tấm` : 'Bấm vào tấm để chọn' }}</strong>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="moveSheet?.open()">Chuyển cuộn</button>
-      <button type="button" class="btn" :disabled="!picked.size || busy" @click="placeSheet?.open()">Sửa nơi chụp</button>
+      <button type="button" class="btn" :disabled="!picked.size || busy" @click="placeSheet?.open()">Sửa ngày, nơi chụp</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="download">Tải ảnh gốc</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="share">Chia sẻ</button>
       <button type="button" class="btn" :disabled="!picked.size || busy" @click="removeMany">Xóa {{ picked.size || '' }} tấm</button>
@@ -211,10 +225,11 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
     <SheetDialog ref="nameSheet" title="Đặt tên cuộn">
       <form @submit.prevent="setName"><label for="roll-name">{{ naming ? `Tên cho cuộn ${reelTitle(naming)}` : '' }}</label><input id="roll-name" v-model="newName" class="field" maxlength="40" required placeholder="Huế, mùa sen" autocomplete="off"><button class="btn main save" :disabled="busy">Lưu tên cuộn</button></form>
     </SheetDialog>
-    <SheetDialog ref="placeSheet" title="Sửa nơi chụp">
-      <form @submit.prevent="setPlace"><label for="many-place">Nơi chụp cho {{ picked.size }} tấm</label><input id="many-place" v-model="place" class="field" maxlength="120" autocomplete="off"><button class="btn main save" :disabled="busy">Lưu nơi chụp</button></form>
+    <SheetDialog ref="placeSheet" :title="`Sửa ${picked.size} tấm`">
+      <form class="day" @submit.prevent="setDay"><label for="many-day">Ngày chụp, giờ của từng tấm giữ nguyên</label><input id="many-day" v-model="day" class="field" type="date" min="1900-01-01" required><button class="btn save" :disabled="busy">Lưu ngày chụp</button></form>
+      <form @submit.prevent="setPlace"><label for="many-place">Nơi chụp</label><input id="many-place" v-model="place" class="field" maxlength="120" autocomplete="off"><button class="btn save" :disabled="busy">Lưu nơi chụp</button></form>
     </SheetDialog>
-    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @lifted="lifted = $event" @closed="closed" />
+    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @share="shareSheet?.open([$event.id])" @remove="remove" @lifted="lifted = $event" @closed="closed" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
     <UploadGate ref="gate" /><UploadTray @see="router.push({ path: '/', query: { cuon: $event } })" /><UndoNotice ref="notice" /><ShareSheet ref="shareSheet" />
     <PhoneNav @add="gate?.pick()" />
@@ -239,7 +254,7 @@ section { margin-bottom: 44px; scroll-margin-top: 84px; }
 .none { padding: 12vh 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
 .acts { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sheet); display: flex; gap: 8px; align-items: center; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--glass); border-top: 1px solid var(--rule-control); }
 .acts strong { font: var(--text-label); margin-right: auto; font-variant-numeric: tabular-nums; }
-h3 { font: var(--text-label); margin: 24px 0 8px; } .row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 200px; } .save { margin-top: 16px; }
+.day { padding-bottom: 20px; border-bottom: 1px solid var(--rule); } h3 { font: var(--text-label); margin: 24px 0 8px; } .row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 200px; } .save { margin-top: 16px; }
 .targets .btn { width: 100%; justify-content: space-between; margin-bottom: 6px; white-space: normal; text-align: left; gap: 12px; } .targets span { font: var(--text-small); color: var(--ink-soft); }
 @media (max-width: 760px) {
   .top { padding-inline: 12px; } .top .btn { padding: 0 12px; }

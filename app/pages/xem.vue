@@ -12,7 +12,7 @@ async function load() {
   try {
     const r = await $fetch<SharedPage>('/api/shares/view', { method: 'POST', body: { token: location.hash.slice(1), from: items.value.length } })
     info.value = r
-    items.value = [...items.value, ...r.items.map(({ film, ...m }, i) => ({ ...m, no: items.value.length + i + 1, place: null, alt: film ? 'Vài khung hình từ một video' : null, by: 0 as const, notes: [], favorite: false }))]
+    items.value = [...items.value, ...r.items.map((m, i) => ({ ...m, no: items.value.length + i + 1, place: null, alt: m.film ? 'Vài khung hình từ một video' : null, by: 0 as const, notes: [], favorite: false }))]
   }
   catch (e) { error.value = say(e) }
   finally { busy.value = false }
@@ -33,7 +33,7 @@ onBeforeUnmount(() => ro?.disconnect())
 
 <template>
   <main class="see" :style="{ '--tile-h': `${rowH}px` }">
-    <template v-if="info"><h1>{{ info.title }}</h1><p class="soft">{{ info.total }} tấm. Link còn dùng được {{ info.days }} ngày.</p></template>
+    <template v-if="info"><h1>{{ info.title }}</h1><p class="soft">{{ info.by }} chia sẻ {{ info.total }} tấm với bạn. Chạm vào ảnh để xem lớn. Link còn dùng được {{ info.days }} ngày.</p></template>
     <h1 v-else-if="error">Không xem được</h1>
     <p v-if="error" role="alert">{{ error }}</p>
     <p v-else-if="busy && !info">Đang lấy ảnh</p>

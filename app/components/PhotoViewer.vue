@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { animate, motionValue } from 'motion-v'
+import type { SheetDialog } from '#components'
 
 export interface Origin { cx: number, cy: number, w: number, h: number, tilt: number, mount: number }
 const props = defineProps<{ items: Slide[], names: string[], me?: 0 | 1, back?: string, origin: (id: string) => Origin | null }>()
-const emit = defineEmits<{ lifted: [id: string | null], closed: [id: string], note: [m: Slide], edit: [m: Slide], like: [m: Slide] }>()
+const emit = defineEmits<{ lifted: [id: string | null], closed: [id: string], note: [m: Slide], edit: [m: Slide], like: [m: Slide], share: [m: Slide], remove: [m: Slide] }>()
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const stage = useTemplateRef<HTMLElement>('stage')
@@ -25,8 +26,18 @@ let lift = parseSpring('')
 
 const broken = ref(false)
 /** Cỡ thật của video; w, h trong kho là của dải phim minh họa */
-const real = ref<{ w: number, h: number } | null>(null)
-watch(index, () => { broken.value = false; real.value = null })
+/** Vẽ xong thì nét sáp mờ đi, không nằm mãi trên mặt người; nút Yêu thích giữ trạng thái */
+const marked = ref(''); let unmark = 0
+function like(m: Slide) { clearTimeout(unmark); marked.value = m.favorite ? '' : m.id; unmark = window.setTimeout(() => { marked.value = '' }, 1150); emit('like', m) }
+const real = ref<{ w: number, h: number } | null>(null), still = ref(''), others = useTemplateRef<InstanceType<typeof SheetDialog>>('others')
+watch(index, () => { broken.value = false; real.value = null; still.value = ''; void poster() })
+/** Mạng chậm thì thấy ngay một khung hình, không phải ô xám */
+async function poster() {
+  const m = item.value
+  if (!m?.video) return
+  const s = await stillOf(m.sm)
+  if (s && item.value?.id === m.id) { still.value = s.url; real.value ??= { w: s.w, h: s.h } }
+}
 watch(real, () => paint())
 watch(() => item.value?.id, () => { if (item.value && props.me !== undefined) void keepRecent(item.value, props.names) })
 const fitted = (m: { w: number, h: number }) => { const k = Math.min(box.w / m.w, box.h / m.h); return { w: m.w * k, h: m.h * k } }
@@ -245,7 +256,8 @@ defineExpose({ open, close: () => close() })
     <template v-if="item">
       <div class="bar fade">
         <button type="button" class="btn" @click="close()">{{ back ?? 'Về bàn sáng' }}</button>
-        <button v-if="me !== undefined" type="button" class="btn like" :aria-pressed="item.favorite" @click="emit('like', item)"><svg viewBox="0 0 24 18" aria-hidden="true"><path d="M5 4C10 1 19 2 21 7 22 13 15 17 9 16 2 15 1 7 8 3" /></svg>Yêu thích</button>
+        <button v-if="me !== undefined" type="button" class="btn like" :aria-pressed="item.favorite" @click="like(item)"><svg viewBox="0 0 24 18" aria-hidden="true"><path d="M5 4C10 1 19 2 21 7 22 13 15 17 9 16 2 15 1 7 8 3" /></svg>Yêu thích</button>
+        <button v-if="me !== undefined" type="button" class="btn" @click="others?.open()">Việc khác</button>
       </div>
       <div class="step fade">
         <button type="button" class="btn" :disabled="index === 0" @click="go(-1)">Tấm trước</button>
@@ -258,9 +270,10 @@ defineExpose({ open, close: () => close() })
         <img :src="items[i]!.sm" alt="" crossorigin="anonymous" draggable="false">
         <img :src="items[i]!.hi" :alt="i === index ? altOf(items[i]!) : ''" crossorigin="anonymous" draggable="false" decoding="async" class="hi" :class="{ in: loaded.has(items[i]!.id) }" @load="loaded.add(items[i]!.id)">
         <img v-if="i === index" :src="items[i]!.sm" alt="" crossorigin="anonymous" class="pale" draggable="false">
+        <WaxMark :on="items[i]!.favorite && marked === items[i]!.id" class="wax" />
       </figure>
       <div v-if="item.video" class="film-play fade">
-        <video v-if="!broken" :key="item.id" :src="item.video.url" controls playsinline preload="metadata" 
+        <video v-if="!broken" :key="item.id" :src="item.video.url" :poster="still || undefined" controls playsinline preload="metadata"
           :style="real && { width: `${fitted(real).w}px`, height: `${fitted(real).h}px` }" :aria-label="altOf(item)" @error="broken = true" @loadedmetadata="real = { w: ($event.target as HTMLVideoElement).videoWidth || 16, h: ($event.target as HTMLVideoElement).videoHeight || 9 }"
         />
         <p v-else>Máy này không phát được video này. <a :href="`/api/memories/${item.id}/original`" download>Tải video gốc</a></p>
@@ -277,6 +290,7 @@ defineExpose({ open, close: () => close() })
         <h2>{{ longDate(item.date) }}</h2>
         <p v-if="item.place || me !== undefined" class="where">{{ item.place ?? 'Chưa rõ nơi chụp' }}<template v-if="!item.notes.length">. Chưa ai viết gì cho tấm này.</template></p>
         <button v-if="me !== undefined" type="button" class="btn fix" @click="emit('edit', item)">Sửa ngày, nơi chụp</button>
+        <p v-if="item.film">Đây là vài khung hình từ một video. Người gửi chỉ chia sẻ hình, không kèm video.</p>
         <p v-if="item.credit" class="credit">Ảnh mẫu: <a :href="item.credit.url" target="_blank" rel="noreferrer">{{ item.credit.author }}, Unsplash</a></p>
       </div>
       </div>
@@ -289,6 +303,13 @@ defineExpose({ open, close: () => close() })
       </div>
     </template>
   </dialog>
+  <SheetDialog v-if="me !== undefined" ref="others" title="Việc khác">
+    <div v-if="item" class="others" @click="others?.close()">
+      <button type="button" class="btn" @click="emit('share', item)">Chia sẻ tấm này</button>
+      <a class="btn" :href="`/api/memories/${item.id}/original`" download>Tải {{ item.video ? 'video' : 'ảnh' }} gốc</a>
+      <button type="button" class="btn" @click="emit('remove', item)">Xóa tấm này</button>
+    </div>
+  </SheetDialog>
 </template>
 
 <style scoped>
@@ -300,6 +321,8 @@ defineExpose({ open, close: () => close() })
 .bar { grid-area: 1 / 1 / 2 / 3; justify-self: start; display: flex; align-items: center; gap: 20px; }
 .count { font: var(--text-small); color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 .step { grid-area: 1 / 2 / 2 / 4; justify-self: end; align-self: center; display: flex; align-items: center; gap: 14px; }
+.wax { position: absolute; inset: 1.5%; width: 97%; height: 97%; stroke-width: 5; opacity: clamp(0, (var(--p, 0) - .7) * 3.4, 1); } .wax :deep(path) { vector-effect: non-scaling-stroke; }
+.others { display: grid; gap: 8px; }
 .like { gap: 8px; } .like svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 1.5; } .like[aria-pressed="true"] { background: var(--glass); color: var(--ink); border-color: var(--wax); } .like[aria-pressed="true"] svg { stroke: var(--wax); stroke-width: 3; }
 .stage { grid-area: 2 / 2; touch-action: none; z-index: 1; cursor: grab; }
 .stage:active { cursor: grabbing; }

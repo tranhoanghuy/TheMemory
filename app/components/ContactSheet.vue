@@ -36,7 +36,7 @@ function key(e: KeyboardEvent, i: number) {
         <span class="shot" :style="{ visibility: hidden === m.id ? 'hidden' : undefined }"><img :src="m.sm" alt="" loading="lazy" decoding="async" crossorigin="anonymous" draggable="false"></span>
         <span class="code"><b :data-text="m.no" /><span :data-text="label(m, i)" /><i v-if="m.notes.length" title="Có ghi chú" /></span>
         <span v-if="picking" class="tick" :class="{ yes: picked.has(m.id) }" aria-hidden="true"><svg v-if="picked.has(m.id)" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" /></svg></span>
-        <svg v-if="m.favorite" class="wax" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true"><path d="M9 12C30 3 78 3 92 11 97 28 96 50 90 61 66 68 28 67 9 60 3 44 4 22 13 9" /></svg>
+        <WaxMark :on="m.favorite" class="wax" />
       </button>
     </li>
   </ul>
@@ -56,6 +56,6 @@ function key(e: KeyboardEvent, i: number) {
 .tile.on { background-color: #F4EDE6; background-image: none; color: #5b3a10; } .on .code span { color: #15110F; }
 .tick { position: absolute; right: 6px; top: 16px; width: 22px; height: 22px; border: 2px solid #fff; border-radius: 3px; background: rgb(20 17 15 / .6); } .tick.yes { background: #15110F; } .tick svg { display: block; fill: none; stroke: #fff; stroke-width: 2.4; }
 /* Yêu thích: khoanh bút sáp, như người ta chọn ảnh trên bản in tiếp xúc */
-.wax { position: absolute; inset: 6px 0 12px; width: 100%; height: calc(100% - 18px); pointer-events: none; }
-.wax path { fill: none; stroke: #ff4a3d; stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.wax { position: absolute; inset: 6px 0 12px; width: 100%; height: calc(100% - 18px); stroke-width: 5; } .wax :deep(path) { vector-effect: non-scaling-stroke; }
+.tick { z-index: 1; }
 </style>

@@ -2,7 +2,12 @@
 // Hoàn tác trong 10 giây. Đang trỏ vào hoặc đang focus thì đồng hồ dừng.
 const now = ref<{ text: string, undo?: () => void } | null>(null), left = ref(0)
 let held = false, timer = 0
+/** Hộp thoại đang mở che và khóa mọi thứ ngoài nó, nên lời báo phải vào hẳn bên trong */
+const host = shallowRef<HTMLElement | null>(null)
 function show(text: string, undo?: () => void) {
+  const top = [...document.querySelectorAll<HTMLElement>('dialog[open]')].at(-1) ?? null
+  host.value = top
+  top?.addEventListener('close', () => { if (host.value === top) host.value = null }, { once: true })
   clearInterval(timer)
   now.value = { text, undo }; left.value = undo ? 10 : 5; held = false
   timer = window.setInterval(() => { if (!held && --left.value <= 0) hide() }, 1000)
@@ -13,12 +18,14 @@ defineExpose({ show })
 </script>
 
 <template>
+  <Teleport :to="host ?? 'body'" :disabled="!host">
   <div class="spot" role="status">
     <div v-if="now" class="notice" @pointerenter="held = true" @pointerleave="held = false" @focusin="held = true" @focusout="held = false">
       <span>{{ now.text }}</span>
       <button v-if="now.undo" type="button" @click="now.undo(); hide()">Hoàn tác <span aria-hidden="true">({{ left }})</span></button>
     </div>
   </div>
+  </Teleport>
 </template>
 
 <style scoped>

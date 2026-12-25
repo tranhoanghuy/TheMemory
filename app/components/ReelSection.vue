@@ -56,7 +56,7 @@ defineExpose({
 
 <template>
   <div ref="box">
-    <div v-for="b in blocks" :key="b.i" :data-b="b.i" class="block" :style="{ height: `${height(b.n)}px` }">
+    <div v-for="b in blocks" :key="b.i" :data-b="b.i" class="block" :class="{ wait: !near.has(b.i) || !loaded.has(b.i) }" :style="{ height: `${height(b.n)}px` }">
       <ContactSheet v-if="near.has(b.i) && loaded.has(b.i)" :items="loaded.get(b.i)!" :cols="cols" :picking="picking" :picked="picked" :hidden="hidden" @open="open" @pick="(id, r) => emit('pick', id, r, all)" />
       <p v-else-if="failed.has(b.i)" class="oops">Đoạn này chưa tải được. <button type="button" class="btn" @click="load(b.i)">Thử lại</button></p>
     </div>
@@ -64,6 +64,6 @@ defineExpose({
 </template>
 
 <style scoped>
-.block { margin-bottom: 7px; background: repeating-linear-gradient(var(--glass-dim) 0 var(--tile-h), transparent var(--tile-h) calc(var(--tile-h) + 7px)); }
+.block { margin-bottom: 7px; } .wait { background: repeating-linear-gradient(var(--glass-dim) 0 var(--tile-h), transparent var(--tile-h) calc(var(--tile-h) + 7px)); }
 .oops { background: var(--glass); padding: 16px 0; }
 </style>

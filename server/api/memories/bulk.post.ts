@@ -4,6 +4,11 @@ const ids = z.array(z.uuid()).min(1).max(500)
 const Body = z.discriminatedUnion('do', [
   z.object({ do: z.literal('delete'), ids }), z.object({ do: z.literal('restore'), ids }), z.object({ do: z.literal('purge'), ids }),
   z.object({ do: z.literal('place'), ids, place: z.string().trim().max(120) }),
+  z.object({ do: z.literal('date'), ids, date: z.iso.date().refine(d => d >= '1900-01-01') }),
+  z.object({ do: z.literal('back'), was: z.object({
+    items: z.array(z.object({ id: z.uuid(), reel: z.uuid().nullable(), place: z.string().max(120).nullable(), place_from: z.enum(['gps', 'user']).nullable(), taken_at: z.string().max(40).nullable(), taken_from: z.string().max(20).nullable() })).min(1).max(500),
+    reels: z.array(z.object({ id: z.uuid(), kind: z.enum(['auto', 'undated']), title: z.string().max(80).nullable(), pinned: z.boolean(), by_hand: z.boolean() })).max(501),
+  }) }),
   z.object({ do: z.literal('move'), ids, reel: z.uuid().optional(), title: z.string().trim().max(80).optional() }),
 ])
 /** Sửa nhiều tấm một lần. RLS vẫn lọc: mã của người khác lọt vào danh sách cũng không có tác dụng. */
@@ -11,7 +16,11 @@ export default defineEventHandler(async (event) => {
   const s = await requireMember(event), r = await readValidatedBody(event, v => Body.safeParse(v))
   if (!r.success) throw fail(422, 'bad_form')
   const b = r.data
-  if (b.do === 'move') return { reelId: must(await s.db.rpc('move_to_reel', { ids: b.ids, target: b.reel ?? null, new_title: b.title ?? null })) as string }
+  if (b.do === 'back') return { count: must(await s.db.rpc('put_back', { was: b.was })) as number }
+  // was: để hoàn tác, trình duyệt giữ và gửi lại nguyên vẹn
+  const was = b.do === 'move' || b.do === 'place' || b.do === 'date' ? must(await s.db.rpc('before_edit', { ids: b.ids, target: b.do === 'move' ? b.reel ?? null : null })) : undefined
+  if (b.do === 'date') return { count: must(await s.db.rpc('set_day', { ids: b.ids, new_day: b.date })) as number, was }
+  if (b.do === 'move') return { was, reelId: must(await s.db.rpc('move_to_reel', { ids: b.ids, target: b.reel ?? null, new_title: b.title ?? null })) as string }
   if (b.do === 'purge') return { count: await purge(s.coupleId, b.ids) }
   if (b.do === 'restore') { // từng tấm một: tấm nào đã có bản y hệt trong kho thì để lại thùng rác
     let count = 0
@@ -23,5 +32,5 @@ export default defineEventHandler(async (event) => {
     return { count }
   }
   const set = b.do === 'delete' ? { deleted_at: new Date().toISOString() } : { place: b.place || null, place_from: b.place ? 'user' : null }
-  return { count: must(await s.db.from('memories').update(set).in('id', b.ids).select('id')).length }
+  return { count: must(await s.db.from('memories').update(set).in('id', b.ids).select('id')).length, was }
 })

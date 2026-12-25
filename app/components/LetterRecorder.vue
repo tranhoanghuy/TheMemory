@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Ghi âm hoặc quay ngay trong trình duyệt. Bản ghi nằm trên máy cho tới khi niêm phong.
-const props = defineProps<{ kind: 'audio' | 'video' }>()
+const props = defineProps<{ kind: 'audio' | 'video', locked?: boolean }>() // locked: đang gửi, không cho ghi đè
 const tape = defineModel<Blob | null>({ required: true })
 const LIMIT = 300
 const state = ref<'idle' | 'asking' | 'on'>('idle'), secs = ref(0), error = ref(''), url = ref('')
@@ -37,17 +37,22 @@ async function start() {
   }
 }
 function stop() { if (rec?.state === 'recording') rec.stop() }
+watch(state, s => hush(s !== 'idle'), { flush: 'sync' })
+onBeforeUnmount(() => hush(false))
+defineExpose({ busy: computed(() => state.value !== 'idle') })
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 </script>
 
 <template>
   <div class="rec">
+    <div v-if="state === 'on'" class="now">
+      <p class="time"><span aria-hidden="true" class="dot" />{{ kind === 'video' ? 'Đang quay' : 'Đang ghi' }} <output>{{ clock(secs) }}</output> / {{ clock(LIMIT) }}</p>
+      <button type="button" class="btn" @click="stop">{{ kind === 'video' ? 'Dừng quay' : 'Dừng ghi' }}</button>
+    </div>
     <video v-if="state === 'on' && kind === 'video'" ref="live" class="view mirror" autoplay muted playsinline aria-label="Hình đang quay" />
     <video v-else-if="tape && kind === 'video'" class="view" :src="url" controls playsinline aria-label="Video vừa quay" />
     <audio v-else-if="tape && state === 'idle'" :src="url" controls aria-label="Đoạn vừa ghi" />
-    <p v-if="state === 'on'" class="time"><span aria-hidden="true" class="dot" />{{ kind === 'video' ? 'Đang quay' : 'Đang ghi' }} <output>{{ clock(secs) }}</output> / {{ clock(LIMIT) }}</p>
-    <button v-if="state === 'on'" type="button" class="btn" @click="stop">{{ kind === 'video' ? 'Dừng quay' : 'Dừng ghi' }}</button>
-    <button v-else type="button" class="btn" :disabled="state === 'asking'" @click="start">{{ tape ? (kind === 'video' ? 'Quay lại từ đầu' : 'Ghi lại từ đầu') : kind === 'video' ? 'Bắt đầu quay' : 'Bắt đầu ghi' }}</button>
+    <button v-if="state !== 'on'" type="button" class="btn" :disabled="locked || state === 'asking'" @click="start">{{ tape ? (kind === 'video' ? 'Quay lại từ đầu' : 'Ghi lại từ đầu') : kind === 'video' ? 'Bắt đầu quay' : 'Bắt đầu ghi' }}</button>
     <p v-if="error" class="error" role="alert">{{ error }}</p>
   </div>
 </template>
@@ -55,6 +60,8 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 <style scoped>
 .rec { min-height: 168px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 14px; padding: 16px; background: var(--glass-dim); }
 .view { width: 100%; max-height: 52dvh; background: #15110F; } .mirror { transform: scaleX(-1); } audio { width: 100%; }
+/* Nút dừng nằm trên hình, hình cao mấy cũng không đẩy nó xuống dưới thanh điều hướng */
+.now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; width: 100%; }
 .time { font: var(--text-label); font-variant-numeric: tabular-nums; } .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--wax); margin-right: 8px; }
 .error { margin: 0; }
 </style>

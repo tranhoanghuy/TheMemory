@@ -75,4 +75,4 @@ node --env-file=.env.local tests/soat.mjs                  # soát tốc độ v
 
 ## Nguồn
 
-Ảnh mẫu từ Unsplash (tên tác giả hiện trong trang). Danh sách thành phố từ [GeoNames](https://www.geonames.org), giấy phép CC BY 4.0. Phông Archivo và Shantell Sans, giấy phép OFL.
+Ảnh mẫu từ Unsplash (tên tác giả hiện trong trang). Danh sách thành phố từ [GeoNames](https://www.geonames.org), giấy phép CC BY 4.0. Âm thanh tự tổng hợp trong `app/utils/sounds.ts`, không dùng tệp ngoài. Phông Archivo và Shantell Sans, giấy phép OFL.

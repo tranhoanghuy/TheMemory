@@ -1,7 +1,7 @@
 import type { Memory, ReelInfo } from '#shared/types/api'
 
 /** Kỷ niệm đang nằm trên bàn, kèm số thứ tự in trên khung */
-export type Slide = Memory & { no: number }
+export type Slide = Memory & { no: number, film?: boolean } // film: khách chỉ được xem vài khung hình của video
 
 export function longDate(iso: string | null) {
   if (!iso) return 'Chưa rõ ngày'
@@ -69,4 +69,5 @@ export const messages: Record<string, string> = {
   storage: 'Kho ảnh chưa trả lời.',
 }
 export const codeOf = (e: unknown) => (e as { data?: { data?: { code?: string } } })?.data?.data?.code
-export const say = (e: unknown) => messages[codeOf(e) ?? ''] ?? 'Chưa làm được. Kiểm tra mạng rồi thử lại.'
+/** Có mã trả lời nghĩa là mạng vẫn thông, lỗi nằm ở máy chủ */
+export const say = (e: unknown) => messages[codeOf(e) ?? ''] ?? ((e as { statusCode?: number })?.statusCode ? 'Máy chủ đang trục trặc. Đợi một lát rồi thử lại.' : 'Mất mạng giữa chừng. Kiểm tra mạng rồi thử lại.')

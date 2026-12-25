@@ -26,7 +26,7 @@ export interface LetterInfo { id: string, by: 0 | 1, opensOn: string, days: numb
 export interface LetterList { draft: { text: string, opensOn: string | null } | null, items: LetterInfo[] }
 export interface Letter { id: string, by: 0 | 1, opensOn: string, sealedOn: string, kind: 'text' | 'audio' | 'video', text: string | null, url: string | null }
 export interface ShareInfo { id: string, title: string, by: 0 | 1, total: number, days: number }
-export interface SharedPage { title: string, days: number, total: number, items: (Pick<Memory, 'id' | 'w' | 'h' | 'blur' | 'date' | 'sm' | 'hi'> & { film: boolean })[] }
+export interface SharedPage { title: string, by: string, days: number, total: number, items: (Pick<Memory, 'id' | 'w' | 'h' | 'blur' | 'date' | 'sm' | 'hi'> & { film: boolean })[] }
 /** Dung lượng bản gốc, tính bằng byte. year null là chưa rõ ngày. */
 export interface Usage { photo: number, video: number, limit: number, years: { year: number | null, total: number, bytes: number }[] }
 export interface Recall { memory: Memory, reelId: string, years: number }

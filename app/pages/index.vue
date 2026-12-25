@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { MemoryEdit, ReelDrawer, TableSpace, UndoNotice, UploadGate } from '#components'
+import type { MemoryEdit, ReelDrawer, ShareSheet, TableSpace, UndoNotice, UploadGate } from '#components'
 import type { Memory, ReelPage } from '#shared/types/api'
 import { TABLE_MAX, TABLE_MAX_PHONE } from '#shared/utils/limits'
 
@@ -9,10 +9,12 @@ const space = useTemplateRef<InstanceType<typeof TableSpace>>('space')
 const gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
 const drawer = useTemplateRef<InstanceType<typeof ReelDrawer>>('drawer')
 const edit = useTemplateRef<InstanceType<typeof MemoryEdit>>('edit')
+const shareSheet = useTemplateRef<InstanceType<typeof ShareSheet>>('shareSheet')
 const notice = useTemplateRef<InstanceType<typeof UndoNotice>>('notice')
 
 const agent = import.meta.server ? useRequestHeader('user-agent') ?? '' : ''
 const phone = () => import.meta.server ? /Mobi/.test(agent) : innerWidth < 760
+const small = useState('small', phone) // máy chủ đoán theo tên trình duyệt để vẽ sẵn bàn
 const today = () => new Intl.DateTimeFormat('sv-SE', import.meta.server ? { timeZone: 'Asia/Ho_Chi_Minh' } : {}).format(new Date())
 
 const { data, error, refresh, status } = await useAsyncData<ReelPage>('table', () => api<ReelPage>('/api/reels/view', {
@@ -56,8 +58,10 @@ function saved(m: Memory) {
   if (moved) stale = true // đổi ngày có thể đổi cả cuộn: bày lại sau khi đặt tấm này xuống
 }
 async function like(m: Slide) {
-  try { saved(await $fetch<Memory>(`/api/memories/${m.id}`, { method: 'PATCH', body: { favorite: !m.favorite } })) }
-  catch (e) { notice.value?.show(say(e)) }
+  const favorite = !m.favorite
+  saved({ ...m, favorite }) // khoanh ngay dưới tay, hỏng thì trả lại
+  try { await $fetch(`/api/memories/${m.id}`, { method: 'PATCH', body: { favorite } }) }
+  catch (e) { saved(m); notice.value?.show(say(e)) }
 }
 async function forget(id: string) {
   const set = (recall: boolean) => $fetch(`/api/memories/${id}`, { method: 'PATCH', body: { recall } })
@@ -88,8 +92,8 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     </div>
     <TableSpace
       v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :aria-busy="status === 'pending'" :waiting="moving"
-      :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`" :inset="data && data.days.length > 1 ? 62 : 0"
-      @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like"
+      :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`"   :phone="small" :inset="data && data.days.length > 1 ? 62 : 0"
+      @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @share="shareSheet?.open([$event.id])" @remove="remove"
     >
       <template #top>
         <button v-if="reel" type="button" class="btn" @click="drawer?.open()">Đổi cuộn</button>
@@ -125,6 +129,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     <ReelDrawer ref="drawer" :current="reel" @pick="go({ cuon: $event })" @changed="refresh()" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
     <RecallCard v-if="!route.query.cuon && !jobs.length" :names="names" :today="today()" @see="go({ cuon: $event })" @hidden="forget" />
+    <ShareSheet ref="shareSheet" />
     <PhoneNav @add="gate?.pick()" />
     <UndoNotice ref="notice" />
   </div>

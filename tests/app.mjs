@@ -86,6 +86,9 @@ const trip = []; for (let d = 1; d <= 4; d++) for (let i = 0; i < 17; i++) trip.
 const t1 = Date.now(); await pick(p, trip); await p.waitForTimeout(1500); await shot(p, 'many'); await idle(p); console.log(`     68 tấm: ${((Date.now() - t1) / 1000).toFixed(1)}s`)
 await btn(p, 'Xem cuộn vừa thêm').click(); await p.waitForTimeout(1500)
 ok('chuyến dài: 60 tấm tiêu biểu, 4 ngày', await p.locator('.world .slide').count() === 60 && await p.locator('.strip button').count() === 5); await shot(p, 'trip')
+await p.evaluate(() => { window.S = 0; const o = AudioBufferSourceNode.prototype.start; AudioBufferSourceNode.prototype.start = function (...a) { window.S++; return o.apply(this, a) } })
+await p.locator('.strip button').nth(1).click(); await p.waitForTimeout(1200); ok('chưa bật thì không có tiếng nào', await p.evaluate(() => window.S) === 0)
+await p.evaluate(() => localStorage.setItem('sound', '1')); await p.locator('.strip button').nth(3).click(); await p.waitForTimeout(1200); ok('bật thì đổi ngày có đúng 3 tiếng', await p.evaluate(() => window.S) === 3, await p.evaluate(() => window.S)); await p.evaluate(() => localStorage.removeItem('sound'))
 await p.locator('.strip button').nth(2).click(); await p.waitForTimeout(1500); ok('bày một ngày', await p.locator('.world .slide').count() === 17); await shot(p, 'trip-day')
 // Đổi ngày: ô ngày sáng ngay, bấm liên tục không để lại tấm lạc, chạm tấm đang rơi vẫn mở
 const days = p.locator('.strip button'), slow = r => setTimeout(() => r.continue().catch(() => {}), 1200)

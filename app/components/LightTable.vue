@@ -2,7 +2,7 @@
 import { animate, motionValue } from 'motion-v'
 import type { LensSlide, LoupeGL } from '~/utils/loupe-gl'
 
-const props = defineProps<{ items: Slide[], storeKey: string, inset?: number, title: string, subtitle: string, hidden: string | null, arranging: boolean, theme: 'light' | 'dark', quiet: boolean, waiting?: boolean }>()
+const props = defineProps<{ items: Slide[], storeKey: string, inset?: number, phone?: boolean, title: string, subtitle: string, hidden: string | null, arranging: boolean, theme: 'light' | 'dark', quiet: boolean, waiting?: boolean }>()
 const emit = defineEmits<{ open: [id: string], zoom: [z: number], soi: [] }>()
 
 const root = useTemplateRef<HTMLElement>('root')
@@ -11,12 +11,14 @@ const lens = useTemplateRef<HTMLElement>('lens')
 const lensWorld = useTemplateRef<HTMLElement>('lensWorld')
 
 /* ---------- bố cục ---------- */
-const mm = ref(4)
-const cols = ref(6)
-const layout = shallowRef<Layout>(layoutReel(props.items.length, 6, 4))
-const spots = ref<Spot[]>([])
-const inView = ref(new Set<number>())
+const mm = ref(props.phone ? 3.3 : 4)
+const cols = ref(props.phone ? 2 : props.items.length <= 8 ? 4 : 6)
+// Bày sẵn từ máy chủ, để mạng chậm vẫn thấy tên cuộn và phim trong lúc chờ mã chạy
+const layout = shallowRef<Layout>(layoutReel(props.items.length, cols.value, mm.value, props.phone ? props.subtitle.split('\n').length : 1))
+const spots = ref<Spot[]>(layout.value.spots.map(s => ({ ...s })))
+const inView = ref(new Set(props.items.slice(0, props.phone ? 6 : 16).keys()))
 const ready = ref(false)
+const served = import.meta.server || useNuxtApp().isHydrating
 const view = { w: 0, h: 0, nav: 0 }
 /** Tên cuộn dài thì cắt cho vừa bề ngang; kính lúp vẽ cùng dòng chữ này */
 const heading = computed(() => {
@@ -28,6 +30,8 @@ const big = computed(() => cols.value === 2)
 const lines = computed(() => big.value ? props.subtitle.split('\n') : [props.subtitle.replace('\n', ', ')])
 const half = computed(() => MOUNT * mm.value / 2)
 const pad = () => view.w < 760 ? { top: 60 + (props.inset ?? 0), bottom: (props.arranging ? 76 : 16) + view.nav, side: 4 } : { top: 76 + (props.inset ?? 0), bottom: 20, side: 24 }
+/** Chạy ngay khi HTML tới, trước Vue: đặt bàn đúng chỗ như home() rồi cho hiện. Bàn đã xếp tay hoặc cỡ màn hình khác dự đoán thì để Vue bày. */
+const early = `(function(w){var n=${props.items.length},c=${cols.value},v=innerWidth,k=v<760?2:v<1180||n<=8?4:6;try{if(k!==c||localStorage.getItem(${JSON.stringify(`spots:${props.storeKey}:${cols.value}`).replace(/</g, '\\u003c')}))return}catch(e){return}var s=v<760?4:24,W=${layout.value.w},z=Math.min(n<=8?1.45:1.15,(v-2*s)/W);w.style.transform='translate3d('+(v-W*z)/2+'px,'+((v<760?60:76)+${props.inset ?? 0})+'px,0) scale('+z+')';w.style.visibility='visible'})(document.currentScript.previousElementSibling)`
 const store = () => `spots:${props.storeKey}:${cols.value}`
 
 let cam: Cam = { x: 0, y: 0, z: 1 }
@@ -54,6 +58,7 @@ function measure() {
   }
   else setCam(cam)
   ready.value = true
+  world.value!.style.visibility = ''
 }
 function lay() {
   cols.value = view.w < 760 ? 2 : view.w < 1180 || props.items.length <= 8 ? 4 : 6
@@ -327,7 +332,7 @@ function up(e: PointerEvent) {
   }
   gesture = 'none'
   if (was === 'loupe') { hold = null; wake() }
-  if (was === 'move') { lifted.value = -1; save() }
+  if (was === 'move') { lifted.value = -1; save(); touchDown() }
   if (was === 'pan' && trail.length > 1) {
     const recent = trail.filter(t => e.timeStamp - t.t < 90), a = recent[0], b = recent.at(-1)
     if (a && b && b.t - a.t > 8) coast((b.x - a.x) / (b.t - a.t) * 1000, (b.y - a.y) / (b.t - a.t) * 1000)
@@ -336,7 +341,7 @@ function up(e: PointerEvent) {
   const i = under(q)
   if (props.arranging) {
     // Cách không cần kéo: chạm để nhấc, chạm chỗ khác để đặt
-    if (lifted.value >= 0) { const w = toWorld(cam, q.x, q.y); drop(lifted.value, w.x, w.y); lifted.value = -1 }
+    if (lifted.value >= 0) { const w = toWorld(cam, q.x, q.y); drop(lifted.value, w.x, w.y); touchDown(); lifted.value = -1 }
     else lifted.value = i
   }
   else if (i >= 0) emit('open', props.items[i]!.id)
@@ -361,6 +366,8 @@ function drop(i: number, x: number, y: number) {
   if (reduced) { putAt(i, x, y); return save() }
   animate(0, 1, { type: 'spring', ...springs.place, onUpdate: t => putAt(i, lerp(from.x, x, t), lerp(from.y, y, t)), onComplete: save })
 }
+/** Tay vừa đặt một tấm xuống kính */
+function touchDown() { const wait = reduced ? 0 : 165; sound('glass', wait); window.setTimeout(() => buzz(8), wait) }
 function resetSpots() {
   layout.value.spots.forEach((s, i) => { spots.value[i]!.tilt = s.tilt; drop(i, s.x, s.y) })
 }
@@ -410,7 +417,8 @@ function showDemo() {
 
 /* ---------- đổi cuộn, đổi ngày ---------- */
 const running: Animation[] = []
-function settle() { running.splice(0).forEach(a => a.cancel()); root.value?.querySelectorAll('.ghost').forEach(g => g.remove()) }
+let taps: (() => void)[] = []
+function settle() { taps.forEach(f => f()); taps = []; running.splice(0).forEach(a => a.cancel()); root.value?.querySelectorAll('.ghost').forEach(g => g.remove()) }
 /** Bản sao phim cũ trượt khỏi bàn. Gọi trước khi Vue thay phim mới. */
 function slideAway(dir: number) {
   const w = world.value!, g = w.cloneNode(true) as HTMLElement
@@ -426,6 +434,8 @@ function setDown(dir: number) {
   const pulse: Pulse = { x: 0, v: 0 }, frames: Keyframe[] = []
   for (let i = 0; i <= 24; i++) { frames.push({ transform: `translate(${(1 - pulse.x) * dir * 12}px,0) scale(${1 + (1 - pulse.x) * 0.17})` }); stepSpring(pulse, 1, springs.place, 0.3 / 24) }
   const seen = [...inView.value].sort((a, b) => a - b), lite = 'lite' in document.documentElement.dataset, step = lite ? 0 : Math.min(30, 140 / seen.length)
+  const heard = [...new Set([0, seen.length >> 1, seen.length - 1])].filter(n => n >= 0) // nhiều nhất ba tiếng, không phải mỗi tấm một tiếng
+  taps = heard.map((n, k) => sound('glass', 150 + n * step + 165, [1, 1.09, 0.93][k]))
   seen.forEach((i, n) => {
     const b = world.value!.querySelector(`[data-i="${i}"]`), delay = 150 + n * step // phim cũ đi gần hết thì phim mới mới xuống
     if (!b?.firstElementChild) return
@@ -501,6 +511,7 @@ defineExpose({
         <SlideMount v-if="inView.has(i)" :item="m" :tag="tagOf(m)" :big="big" />
       </button>
     </div>
+    <component :is="'script'" v-if="served" :innerHTML="early" />
     <div ref="lens" class="lens" :class="mode" aria-hidden="true">
       <div v-if="mode === 'css'" ref="lensWorld" class="lens-world film-scale" :style="{ '--mm': `${mm}px` }">
         <span v-for="i in near" :key="i" class="slide" :style="{ transform: `translate(${spots[i]!.x - half}px, ${spots[i]!.y - half}px) rotate(${spots[i]!.tilt}deg)` }"><SlideMount :item="items[i]!" sharp :tag="tagOf(items[i]!)" :big="big" /></span>

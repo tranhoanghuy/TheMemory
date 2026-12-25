@@ -51,7 +51,8 @@ const action = computed(() => busy.value ? 'Đợi một chút' : from.value ? `
       <form v-else @submit.prevent="go">
         <template v-if="fresh || joining">
           <label for="name">Người ấy gọi bạn là gì</label>
-          <input id="name" v-model="name" class="field" required maxlength="40" autocomplete="nickname">
+          <input id="name" v-model="name" class="field" required maxlength="40" autocomplete="nickname" aria-describedby="name-tip">
+          <p id="name-tip" class="tip">Tên này hiện cạnh ghi chú, thư và trong link bạn chia sẻ.</p>
         </template>
         <template v-if="!joining">
           <label for="email">Email</label>

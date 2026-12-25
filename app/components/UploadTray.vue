@@ -1,6 +1,6 @@
 <script setup lang="ts">
 const emit = defineEmits<{ see: [reelId: string] }>()
-const up = useUploads(), { jobs, active, keepAwake, paused, reading, skipped } = up
+const up = useUploads(), { jobs, active, keepAwake, paused, reading, skipped } = up, me = useMe()
 const small = ref(false), onlyBad = ref(false), SHOWN = 120
 const touch = ref(false)
 onMounted(() => { touch.value = matchMedia('(pointer: coarse)').matches })
@@ -49,6 +49,7 @@ const status = (j: Job) => ({
       </ul>
       <p v-if="sorted.length > SHOWN" class="awake">Và {{ sorted.length - SHOWN }} tấm nữa trong hàng.</p>
     </template>
+      <p v-if="!active && !reading && count('done') && me?.people?.length === 1" class="awake">Kho này mới có mình bạn. <NuxtLink to="/settings">Mời người ấy vào cùng</NuxtLink></p>
       <footer v-if="!active && !reading">
         <button v-if="small && count('failed')" type="button" class="btn dark" @click="small = false; onlyBad = true">Xem tấm lỗi</button>
         <button v-if="lastReel" type="button" class="btn dark" @click="emit('see', lastReel); up.clear()">Xem cuộn vừa thêm</button>
@@ -65,6 +66,7 @@ h2 { font: var(--text-label); letter-spacing: 0; font-variant-numeric: tabular-n
 .btn:focus-visible { box-shadow: 0 0 0 2px var(--film), 0 0 0 4px #fff; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; } .btn[aria-pressed="true"] { background: #F4EDE6; color: #15110F; }
 .awake { font: var(--text-small); padding: 0 16px 10px; color: #cfc4bb; }
+.awake a { display: inline-block; padding: 12px 0; color: #F4EDE6; text-decoration: underline; text-underline-offset: 4px; }
 ul { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px; border-top: 1px solid #3a322d; }
 li { display: flex; align-items: center; gap: 10px; padding: 8px 0; content-visibility: auto; contain-intrinsic-height: 64px; }
 .frame { flex: none; width: 72px; height: 48px; }

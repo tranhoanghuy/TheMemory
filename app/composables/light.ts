@@ -8,6 +8,7 @@ export function useLight() {
       theme.value = theme.value === 'dark' ? 'light' : 'dark'
       if (theme.value === 'dark') document.documentElement.dataset.theme = 'dark'
       else delete document.documentElement.dataset.theme
+      sound('switch')
       try { localStorage.setItem('light', theme.value) } catch { /* chế độ riêng tư */ }
     },
   }

@@ -9,7 +9,7 @@ const win = computed(() => windowOf(props.item.w, props.item.h, props.big))
     <span class="win" :style="{ width: `calc(${win.w} * var(--mm))`, height: `calc(${win.h} * var(--mm))`, backgroundImage: `url(${item.blur})` }">
       <img v-if="!bare" :src="sharp ? item.hi : item.sm" alt="" crossorigin="anonymous" draggable="false" decoding="async">
     </span>
-    <svg v-if="item.favorite" class="fav" viewBox="0 0 100 100"><path d="M22 14C44 6 80 8 90 22 97 42 95 72 86 86 62 95 24 94 12 82 4 60 6 30 26 10" /></svg>
+    <WaxMark :on="item.favorite" mount class="fav" />
     <span class="no" :data-text="item.no" />
     <span v-if="!big" class="tiny" :class="{ aside: tag }" :data-text="caption(item)" /><span v-if="tag" class="tiny tag" :class="{ big }" :data-text="tag" :style="big && { bottom: `calc(${(50 - win.h) / 4 - 1.6} * var(--mm))` }" />
   </span>
@@ -26,7 +26,7 @@ const win = computed(() => windowOf(props.item.w, props.item.h, props.big))
 .leak { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background-size: 100% 100%; opacity: var(--leak); mask: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent), linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-composite: intersect; }
 .win { position: relative; display: block; overflow: hidden; background-size: cover; border-radius: var(--radius-frame); box-shadow: 0 0 0 1px var(--mount-edge); filter: var(--film-rest); }
 .sharp .win { filter: none; }
-.fav { position: absolute; inset: 7%; width: 86%; height: 86%; } .fav path { fill: none; stroke: var(--wax); stroke-width: 1.6; stroke-linecap: round; }
+.fav { position: absolute; inset: 7%; width: 86%; height: 86%; } .fav { --wax-line: var(--wax); stroke-width: 1.6; }
 .win img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* Chữ in li ti như khung slide thật: phải soi mới đọc được */
 [data-text]::before { content: attr(data-text); }

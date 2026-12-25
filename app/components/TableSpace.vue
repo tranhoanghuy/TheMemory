@@ -2,8 +2,8 @@
 import type { LightTable, PhotoViewer, SheetDialog } from '#components'
 
 /** Bàn sáng: bày phim, soi, nhấc lên xem. Dùng chung cho trang thật và /demo. */
-const props = defineProps<{ items: Slide[], title: string, subtitle: string, storeKey: string, names: string[], me?: 0 | 1, inset?: number, waiting?: boolean }>()
-const emit = defineEmits<{ busy: [on: boolean], note: [m: Slide], edit: [m: Slide], like: [m: Slide], intro: [] }>()
+const props = defineProps<{ items: Slide[], title: string, subtitle: string, storeKey: string, names: string[], me?: 0 | 1, inset?: number, phone?: boolean, waiting?: boolean }>()
+const emit = defineEmits<{ busy: [on: boolean], note: [m: Slide], edit: [m: Slide], like: [m: Slide], share: [m: Slide], remove: [m: Slide], intro: [] }>()
 
 const table = useTemplateRef<InstanceType<typeof LightTable>>('table')
 const viewer = useTemplateRef<InstanceType<typeof PhotoViewer>>('viewer')
@@ -77,7 +77,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
 <template>
   <main class="fixed inset-0 overflow-clip">
     <LightTable
-      v-if="items.length && mode === 'table'" ref="table" :store-key="storeKey" :inset="inset" :items="items" :title="title" :subtitle="subtitle"
+      v-if="items.length && mode === 'table'" ref="table" :store-key="storeKey" :phone="phone" :inset="inset" :items="items" :title="title" :subtitle="subtitle"
       :hidden="lifted" :arranging="arranging" :theme="theme" :quiet="!!lifted" :waiting="waiting"
       @open="viewer?.open($event)" @zoom="zoom = $event" @soi="soi"
     />
@@ -116,7 +116,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
         <slot name="more" />
       </div>
     </SheetDialog>
-    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me" :origin="origin" @note="emit('note', $event)" @edit="emit('edit', $event)" @like="emit('like', $event)" @lifted="lifted = $event; emit('busy', !!$event)" @closed="closed" />
+    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me" :origin="origin" @note="emit('note', $event)" @edit="emit('edit', $event)" @like="emit('like', $event)" @share="emit('share', $event)" @remove="emit('remove', $event)" @lifted="lifted = $event; emit('busy', !!$event)" @closed="closed" />
     <TableIntro @done="introDone" />
   </main>
 </template>

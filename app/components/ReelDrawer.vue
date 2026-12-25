@@ -42,8 +42,7 @@ defineExpose({ open })
       </li>
     </ol>
     <p v-else-if="!error" class="wait">Đang lấy các cuộn phim</p>
-    <NuxtLink to="/thu" class="btn set">Thư hẹn ngày</NuxtLink>
-    <NuxtLink to="/settings" class="btn set">Cài đặt</NuxtLink>
+    <div class="set desk-only"><NuxtLink to="/thu" class="btn">Thư hẹn ngày</NuxtLink><NuxtLink to="/settings" class="btn">Cài đặt</NuxtLink></div>
   </SheetDialog>
 </template>
 
@@ -57,5 +56,5 @@ li button[aria-current="true"] { box-shadow: inset 4px 0 0 var(--wax); }
 li img { flex: none; width: 108px; height: 72px; object-fit: cover; border: 5px solid var(--film); border-left-width: 2px; border-right-width: 2px; background: var(--film); }
 li span span, li strong { display: block; } li strong { font: var(--text-label); }
 li span span { font: var(--text-small); color: var(--ink-soft); }
-.wait { color: var(--ink-soft); } .set { margin-top: 20px; }
+.wait { color: var(--ink-soft); } .set { margin-top: 20px; display: flex; gap: 8px; }
 </style>

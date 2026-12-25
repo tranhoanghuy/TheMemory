@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { UploadGate } from '#components'
+import type { AskDialog, UploadGate } from '#components'
 import type { ShareInfo, Usage } from '#shared/types/api'
 
 useHead({ title: 'Cài đặt' })
@@ -8,7 +8,14 @@ const me = useMe(), up = useUploads()
 const link = ref(''), error = ref(''), copied = ref(false), busy = ref(false)
 const partner = computed(() => me.value?.people?.find(p => p.slot !== me.value?.slot))
 const gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
-const api = useApi()
+const loud = ref(false)
+onMounted(() => { loud.value = soundOn() })
+function setSound() {
+  loud.value = !loud.value
+  try { localStorage.setItem('sound', loud.value ? '1' : '0') } catch { /* chế độ riêng tư */ }
+  sound('glass')
+}
+const api = useApi(), asker = useTemplateRef<InstanceType<typeof AskDialog>>('asker')
 const { data: use, error: useBad, refresh: reuse } = await useAsyncData('usage', () => api<Usage>('/api/export')), { data: links, error: linksBad, refresh: relink } = await useAsyncData('shares', () => api<ShareInfo[]>('/api/shares'))
 const full = computed(() => use.value ? (use.value.photo + use.value.video) / use.value.limit : 0), trouble = ref('')
 watch(up.active, (n) => { if (!n) void reuse() })
@@ -21,7 +28,7 @@ async function invite() {
 }
 async function copy() { try { await navigator.clipboard.writeText(link.value); copied.value = true } catch { error.value = 'Máy không cho chép tự động. Bôi đen đường dẫn rồi chép tay.' } }
 async function out() {
-  if (up.active.value && !confirm(`Còn ${up.active.value} tấm chưa gửi xong. Đăng xuất thì phải chọn lại các tấm này. Vẫn đăng xuất?`)) return
+  if (up.active.value && !await asker.value?.ask({ title: 'Đăng xuất khi chưa gửi xong?', text: `Còn ${up.active.value} tấm chưa gửi xong. Đăng xuất thì phải chọn lại các tấm này.`, yes: 'Đăng xuất', no: 'Ở lại' })) return
   await up.stopAll()
   await $fetch('/api/auth/logout', { method: 'POST', body: {} }).catch(() => {})
   location.assign('/login') // tải lại hẳn để không còn dữ liệu cũ trong bộ nhớ
@@ -75,10 +82,16 @@ async function out() {
       <button type="button" class="btn" @click="toggle">{{ theme === 'dark' ? 'Bật đèn bàn' : 'Vào phòng tối' }}</button>
     </section>
     <section>
+      <h2>Âm thanh</h2>
+      <p>{{ loud ? 'Đang bật trên máy này: tiếng phim chạm kính, công tắc đèn, nắp hộp và băng dán.' : 'Đang tắt trên máy này. Bật lên để nghe tiếng phim chạm kính khi đổi ngày, đóng hộp thư.' }}</p>
+      <button type="button" class="btn" :aria-pressed="loud" @click="setSound">Âm thanh: {{ loud ? 'bật' : 'tắt' }}</button>
+    </section>
+    <section>
       <h2>Tài khoản</h2>
       <p>{{ me?.email }}</p>
       <button type="button" class="btn" @click="out">Đăng xuất</button>
     </section>
+    <AskDialog ref="asker" />
     <UploadGate ref="gate" /><UploadTray @see="navigateTo({ path: '/', query: { cuon: $event } })" />
     <PhoneNav @add="gate?.pick()" />
   </main>

@@ -26,6 +26,7 @@
   --on-wax: #FFFFFF;
 
   /* Phim: giống nhau ở cả hai chế độ, vì phim không đổi màu theo phòng */
+  --seal: #D6362B;           /* băng niêm phong trên hộp phim, phòng tối vẫn đỏ */
   --film: #15110F;
   --film-code: #E08A2E;      /* chỉ mã khung hình, chỉ trên --film */
 
@@ -90,6 +91,7 @@
   --spring-place:  420 30 1;    /* slide chạm kính, nảy rất khẽ */
   --spring-lift:   240 32 1.1;  /* nhấc slide, mở toàn màn hình */
   --spring-drawer: 170 31 1.5;  /* ngăn tủ, vật nặng nhất */
+  --ease-drawer: linear(0, .032, .108, .205, .308, .41, .503, .588, .661, .724, .777, .821, .857, .887, .911, .93, .945, .958, .967, .975, 1); /* --spring-drawer trong 520ms, viết sẵn cho CSS */
   --glide: 325ms;               /* quán tính khi thả tay kéo bàn */
   --fade: 140ms;                /* thay spring khi giảm chuyển động */
 
