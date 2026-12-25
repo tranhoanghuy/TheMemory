@@ -72,6 +72,13 @@ async function forget(id: string) {
   try { await set(false); notice.value?.show('Sẽ không gợi lại tấm này nữa', () => void set(true).catch(e => notice.value?.show(say(e)))) }
   catch (e) { notice.value?.show(say(e)) }
 }
+async function forgetReel(id: string) {
+  try {
+    const r = await recallReel(id, false)
+    notice.value?.show(hiddenText(r), r.ids.length ? () => void recallMany(r.ids, true).then(() => notice.value?.show('Đã gợi lại như cũ'), e => notice.value?.show(say(e))) : undefined)
+  }
+  catch (e) { notice.value?.show(say(e)) }
+}
 async function remove(m: Slide) {
   try { await $fetch(`/api/memories/${m.id}`, { method: 'PATCH', body: { deleted: true } }) }
   catch (e) { return notice.value?.show(say(e)) }
@@ -134,9 +141,9 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     <p class="wait" role="status"><span v-if="moving">{{ going }}</span></p>
     <UploadGate ref="gate" />
     <UploadTray @see="see" />
-    <ReelDrawer ref="drawer" :current="reel" @pick="go({ cuon: $event })" @changed="refresh()" />
+    <ReelDrawer ref="drawer" :current="reel" @pick="go({ cuon: $event })" @changed="refresh()" @forget="forgetReel" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
-    <RecallCard v-if="!route.query.cuon && !jobs.length" :names="names" :today="today()" @see="go({ cuon: $event })" @hidden="forget" />
+    <RecallCard v-if="!route.query.cuon && !jobs.length" :names="names" :today="today()" @see="go({ cuon: $event })" @hidden="forget" @hidden-reel="forgetReel" />
     <ShareSheet ref="shareSheet" />
     <PhoneNav @add="gate?.pick()" />
     <UndoNotice ref="notice" />

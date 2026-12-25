@@ -43,7 +43,12 @@ export const abortMultipart = (key: string, uploadId: string) => call(key, { met
 export const getObject = async (key: string) => Buffer.from(await (await call(key)).arrayBuffer())
 export const putObject = (key: string, body: Buffer, type: string) =>
   call(key, { method: 'PUT', body: new Uint8Array(body), headers: { 'content-type': type, 'cache-control': 'private, max-age=31536000, immutable' } })
+/** Dọn cho gọn khi tải lên hỏng: lỗi thì bỏ qua, để người dùng vẫn nhận đúng lý do hỏng. Xóa hẳn thì dùng eraseObject. */
 export const deleteObject = (key: string) => call(key, { method: 'DELETE' }).catch(() => {})
+const gone = (e: { status?: number }) => { if (e.status !== 404) throw e }
+/** Xóa cho bằng được: kho báo lỗi thì ném lỗi, tệp không còn (404) thì coi như đã xóa */
+export const eraseObject = async (key: string) => { await call(key, { method: 'DELETE' }).catch(gone) }
+export const eraseMultipart = async (key: string, uploadId: string) => { await call(key, { method: 'DELETE' }, { uploadId }).catch(gone) }
 
 export async function signPart(key: string, uploadId: string, n: number) {
   return (await aws().sign(url(key, { uploadId, 'partNumber': String(n), 'X-Amz-Expires': '3600' }), { method: 'PUT', aws: { signQuery: true } })).url

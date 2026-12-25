@@ -36,7 +36,11 @@ export interface RollInfo { id: string, by: 0 | 1, total: number, day: string, r
 export interface ShareInfo { id: string, title: string, by: 0 | 1, total: number, days: number }
 export interface SharedPage { title: string, by: string, days: number, total: number, items: (Pick<Memory, 'id' | 'w' | 'h' | 'blur' | 'date' | 'sm' | 'hi'> & { film: boolean })[] }
 /** Dung lượng bản gốc, tính bằng byte. year null là chưa rõ ngày. */
-export interface Usage { photo: number, video: number, limit: number, years: { year: number | null, total: number, bytes: number }[] }
+export interface Usage { photo: number, video: number, limit: number, years: { year: number | null, total: number, bytes: number }[]
+  /** Thư theo mắt của chính mình: đã mở, tới ngày mà chưa mở, chưa tới ngày */
+  letters: { opened: number, unopened: number, sealed: number } }
+/** ids: những tấm thật sự đổi, để hoàn tác. waiting: số tấm chờ tráng bị bỏ qua. */
+export interface RecallChange { ids: string[], count: number, waiting: number }
 export interface Recall { memory: Memory, reelId: string, years: number }
 export interface UploadTicket { id: string, partSize: number, done: number[], duplicateOf?: undefined }
 export interface DuplicateTicket { duplicateOf: string }

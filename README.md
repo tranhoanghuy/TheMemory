@@ -45,9 +45,50 @@ npm run backup -- /duong/dan/o-cung-khac            # chép tệp mới, đối 
 npm run backup -- /duong/dan/o-cung-khac --verify   # đọc lại cả bản sao, tìm tệp hỏng hoặc thiếu
 ```
 
-Đặt lịch chạy hằng tuần, và chạy `--verify` mỗi tháng. Lệnh báo lỗi (mã thoát 1) khi có tệp không khớp. Bản sao chỉ thêm, không xóa.
+Đặt lịch chạy hằng tuần, và chạy `--verify` mỗi tháng. Lệnh báo lỗi (mã thoát 1) khi có tệp không khớp. Bản sao chỉ thêm, không xóa. Bản sao làm từ trước khi có bản hiển thị thì `--verify` chỉ nhắc là thiếu; chạy lại lệnh sao lưu một lần để chép thêm.
 
-Bản sao gồm tệp gốc trong `tep/` và toàn bộ dữ liệu dạng JSON trong `du-lieu/`, **kể cả nội dung thư chưa tới ngày mở**, nên hãy cất ở ổ đã mã hóa. Khôi phục phải làm tay: chép `tep/` ngược lên bucket với đúng tên, rồi nạp JSON vào database. Tài khoản đăng nhập không nằm trong bản sao này, nên cần thêm `npx supabase db dump`.
+Bản sao gồm tệp gốc và bản hiển thị trong `tep/`, sổ mã băm của bản hiển thị và thư ghi âm, video `hien-thi.json`, và toàn bộ dữ liệu dạng JSON trong `du-lieu/`, **kể cả nội dung thư chưa tới ngày mở**, nên hãy cất ở ổ đã mã hóa. Tấm đang xóa hẳn không được chép tệp. Link chia sẻ và lời mời không nằm trong bản sao.
+
+Tài khoản đăng nhập cũng không nằm trong bản sao này, phải xuất riêng sau mỗi lần sao lưu (cần đã chạy `npx supabase link`):
+
+```sh
+npx supabase db dump --remote --data-only --schema auth -f /duong/dan/o-cung-khac/tai-khoan-2026-12-25.sql   # đổi ngày trong tên tệp
+```
+
+Đừng bỏ cờ nào: thiếu `--remote` thì lệnh đọc database trên máy, thiếu `--data-only` thì chỉ có cấu trúc, không có tài khoản. Mở tệp ra phải thấy `INSERT INTO "auth"."users"`. Tệp chứa email, mã băm mật khẩu và phiên đăng nhập, nên cất cùng ổ đã mã hóa và không commit.
+
+## Khôi phục
+
+Chỉ khôi phục được vào một nơi trống: dự án Supabase mới và bucket mới. Lệnh từ chối ghi đè lên kho đang có dữ liệu. **Đừng bật web cho tới khi xong.**
+
+1. Tạo dự án Supabase và bucket mới, đẩy cấu trúc database, điền `.env` như phần [Chạy thật](#chạy-thật).
+2. Nạp tài khoản trước, vì dữ liệu hai người gắn với mã tài khoản cũ. Lấy chuỗi kết nối ở nút Connect trong trang dự án Supabase:
+
+   ```sh
+   psql "chuỗi-kết-nối" -v ON_ERROR_STOP=1 -f /duong/dan/o-cung-khac/tai-khoan-2026-12-25.sql
+   ```
+
+3. Chạy thử. Bước này đọc và đối chiếu mọi tệp, báo sẽ nạp gì và thiếu gì, không ghi gì:
+
+   ```sh
+   npm run restore -- /duong/dan/o-cung-khac
+   ```
+
+4. Khôi phục thật, rồi bật web và đăng nhập bằng mật khẩu cũ:
+
+   ```sh
+   npm run restore -- /duong/dan/o-cung-khac --apply
+   npm run restore -- /duong/dan/o-cung-khac --continue   # nếu lần trước bị đứt giữa chừng
+   ```
+
+- Mặc định lấy tệp mới nhất trong `du-lieu/`. Thêm `--data <tệp.json>` để chọn bản cũ hơn.
+- Có tệp gốc thiếu hoặc hỏng thì lệnh dừng. Thêm `--skip-bad` để bỏ qua những tấm đó và khôi phục phần còn lại.
+- Bản sao cũ chưa có bản hiển thị thì ảnh được tạo lại từ tệp gốc. Video vẫn phát được nhưng dải phim là khung trống.
+- Tấm nằm trong thùng rác quá 30 ngày sẽ bị web xóa hẳn khoảng một phút sau khi bật. Bước chạy thử có báo số lượng.
+
+Bước nạp tài khoản mới được thử với Supabase chạy trên máy, chưa thử với dự án Supabase trên mạng. Hãy thử trước với một dự án trống, đừng đợi tới lúc có sự cố.
+
+Nên diễn tập mỗi năm một lần. `tests/khoi-phuc.mjs` tự dựng một Supabase riêng trên máy, sao lưu, xóa trắng, khôi phục rồi mở web kiểm tra.
 
 ## Dữ liệu đi đâu
 
@@ -70,7 +111,8 @@ node tests/kho.mjs                                       # Kho phim
 node tests/video.mjs                                     # thêm và phát video
 node --env-file=.env.local tests/thu.mjs                   # thư hẹn ngày
 node --env-file=.env.local tests/cho.mjs   # cuộn phim chờ tráng, hai người
-node --env-file=.env.local tests/them.mjs                  # Takeout, chia sẻ, tải kho, sao lưu, ngoại tuyến
+node --env-file=.env.local tests/them.mjs                  # Takeout, chia sẻ, tải kho, ngoại tuyến
+node --env-file=.env.local tests/khoi-phuc.mjs             # sao lưu và khôi phục, tự dựng Supabase riêng, mất vài phút
 URL=http://localhost:4311/demo node tests/e2e.mjs        # bàn sáng và kính lúp
 node --env-file=.env.local tests/soat.mjs                  # soát tốc độ với 20.000 ảnh giả và khả năng tiếp cận, chạy riêng
 ```

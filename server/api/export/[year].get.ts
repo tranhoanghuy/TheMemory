@@ -1,6 +1,3 @@
-import { Readable } from 'node:stream'
-
-const safe = (v: string) => [...v.normalize('NFC')].map(c => /[\\/:*?"<>|]/.test(c) || c < ' ' ? '_' : c).join('').replace(/^\.+/, '_').slice(-120) || 'anh'
 interface Row { id: string, file_name: string, bytes: number, taken_at: string | null, place: string | null, alt: string | null, favorite: boolean, kind: string, uploaded_by: string, notes: { author: string, body: string }[], reel_items: { reels: { title: string | null } | null }[] }
 
 /** Tải bản gốc của một năm, kể cả tấm đang chờ tráng (nên đọc bằng quyền máy chủ, tự lọc theo kho): năm/tháng/tệp, kèm ghi chú dạng JSON. Chảy thẳng từ kho qua đây, không ghi tạm ra đĩa. */
@@ -15,21 +12,14 @@ export default defineEventHandler(async (event) => {
     if (page.length < 500) break
   }
   if (!rows.length) throw fail(404, 'not_found')
-  const used = new Set<string>(), nameOf = (u: string) => s.people.find(p => p.userId === u)?.name ?? ''
+  const unique = uniquePaths(), nameOf = (u: string) => s.people.find(p => p.userId === u)?.name ?? ''
   const files: Packed[] = [], notes: unknown[] = []
   for (const r of rows) {
-    const dir = r.taken_at ? `${y}/${r.taken_at.slice(5, 7)}` : y, name = `${r.taken_at ? `${r.taken_at.slice(0, 10)}_` : ''}${safe(r.file_name)}`
-    let path = `${dir}/${name}`
-    for (let n = 2; used.has(path.toLowerCase()); n++) path = `${dir}/${name.replace(/(\.[^.]*)?$/, `_${n}$1`)}`
-    used.add(path.toLowerCase())
+    const dir = r.taken_at ? `${y}/${r.taken_at.slice(5, 7)}` : y, name = `${r.taken_at ? `${r.taken_at.slice(0, 10)}_` : ''}${safeName(r.file_name)}`
+    const path = unique(dir, name)
     files.push({ path, size: Number(r.bytes), date: r.taken_at, open: () => getStream(originalKey(s.coupleId, r.id)) })
     notes.push({ tep: path, ngay: r.taken_at, noi: r.place, trong_anh: r.alt, yeu_thich: r.favorite, nguoi_them: nameOf(r.uploaded_by), cuon: r.reel_items[0]?.reels?.title ?? null, ghi_chu: r.notes.map(n => ({ nguoi_viet: nameOf(n.author), loi: n.body })) })
   }
-  const json = Buffer.from(JSON.stringify(notes, null, 2))
-  files.unshift({ path: `${y}/ghi-chu.json`, size: json.length, date: null, open: async () => (async function* () { yield json })() })
-  setHeaders(event, { 'content-type': 'application/zip', 'content-length': zipSize(files), 'content-disposition': `attachment; filename="ky-niem-${y}.zip"` })
-  const out = Readable.from(zip(files), { objectMode: false, highWaterMark: 1 << 20 })
-  out.on('error', e => console.error('[export]', e.message))
-  event.node.res.on('close', () => out.destroy()) // người dùng hủy tải thì thôi đọc kho
-  return sendStream(event, out)
+  files.unshift(packText(`${y}/ghi-chu.json`, JSON.stringify(notes, null, 2)))
+  return sendZip(event, `ky-niem-${y}.zip`, files)
 })

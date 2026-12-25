@@ -2,20 +2,15 @@
 //   npm run backup -- /duong/dan            chép những tệp chưa có, đối chiếu mã băm từng tệp
 //   npm run backup -- /duong/dan --verify   đọc lại toàn bộ bản sao, tìm tệp hỏng hoặc thiếu
 import { createHash } from 'node:crypto'
-import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
-import { get as httpGet } from 'node:http'
-import { get as httpsGet } from 'node:https'
+import { createWriteStream } from 'node:fs'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { createClient } from '@supabase/supabase-js'
-import { AwsClient } from 'aws4fetch'
+import { LEDGER, TABLES, db, displayKeys, hashFile, openObject, originalOf, pool, readJson, recordingOf, saveText, sizeOf } from './store.mjs'
 
-const [root, flag] = process.argv.slice(2), e = process.env
-if (!root || root.startsWith('--')) { console.error('Thiếu thư mục đích. Ví dụ: npm run backup -- /media/o-cung/ky-niem'); process.exit(2) }
-const db = createClient(e.SUPABASE_URL, e.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } })
-const aws = new AwsClient({ accessKeyId: e.S3_ACCESS_KEY_ID, secretAccessKey: e.S3_SECRET_ACCESS_KEY, region: e.S3_REGION, service: 's3', retries: 3 })
+const [root, flag] = process.argv.slice(2), verify = flag === '--verify'
+if (!root || root.startsWith('--') || (flag && !verify)) { console.error('Thiếu thư mục đích hoặc sai cờ. Ví dụ: npm run backup -- /media/o-cung/ky-niem'); process.exit(2) }
 
 async function table(name, key) {
   const all = []
@@ -26,41 +21,54 @@ async function table(name, key) {
     all.push(...data); if (data.length < 1000) return all
   }
 }
-const hashFile = async (p) => { const h = createHash('sha256'); for await (const c of createReadStream(p)) h.update(c); return h.digest('hex') }
-const sizeOf = p => stat(p).then(s => s.size, () => -1)
-// Không dùng fetch: trên Node 22 nó có thể làm sập tiến trình khi ổ đĩa chậm hơn mạng
-async function open(key) {
-  const { url } = await aws.sign(`${e.S3_ENDPOINT.replace(/\/$/, '')}/${e.S3_BUCKET}/${key}?X-Amz-Expires=3600`, { aws: { signQuery: true } })
-  return new Promise((ok, no) => (url.startsWith('https:') ? httpsGet : httpGet)(url, (r) => { if (r.statusCode === 200) ok(r); else { r.resume(); no(new Error(`kho trả ${r.statusCode}`)) } }).on('error', no))
-}
-async function copy(f, path) {
-  const body = await open(f.key)
-  const h = createHash('sha256'), part = `${path}.part`
+/** Chép một tệp, trả về dung lượng và mã băm. want: điều database biết về tệp này. */
+async function copy(key, path, want = {}) {
+  const body = await openObject(key), h = createHash('sha256'), part = `${path}.part`
+  let bytes = 0
   await mkdir(dirname(path), { recursive: true })
-  await pipeline(body, new Transform({ transform(c, _, done) { h.update(c); done(null, c) } }), createWriteStream(part))
-  if (await sizeOf(part) !== f.bytes || (f.sha && h.digest('hex') !== f.sha)) { await rm(part); throw new Error('nội dung không khớp') }
+  await pipeline(body, new Transform({ transform(c, _, done) { h.update(c); bytes += c.length; done(null, c) } }), createWriteStream(part))
+  const sha = h.digest('hex')
+  if (await sizeOf(part) !== bytes || (want.bytes && bytes !== want.bytes) || (want.sha && sha !== want.sha)) throw new Error('nội dung không khớp')
   await rename(part, path) // đủ và đúng rồi mới mang tên thật
+  return { bytes, sha256: sha }
 }
 
-const tables = { couples: ['id'], members: ['user_id'], memories: ['id'], reels: ['id'], reel_items: ['reel_id', 'memory_id'], notes: ['memory_id', 'author'], letters: ['id'], letter_views: ['letter_id', 'user_id'], letter_drafts: ['author'], rolls: ['id'], roll_views: ['roll_id', 'user_id'] }, data = {}
-for (const [t, key] of Object.entries(tables)) data[t] = await table(t, key)
-const files = [
-  ...data.memories.filter(m => m.status === 'ready').map(m => ({ key: `${m.couple_id}/${m.id}/original`, bytes: Number(m.bytes), sha: m.sha256, name: m.file_name })),
-  ...data.letters.filter(l => l.sealed_at && l.bytes).map(l => ({ key: `${l.couple_id}/thu/${l.id}`, bytes: Number(l.bytes), sha: null, name: 'thư' })),
-]
-let copied = 0, kept = 0; const bad = []
-const queue = [...files]
-await Promise.all(Array.from({ length: 4 }, async () => {
-  for (let f; (f = queue.shift());) {
-    const path = join(root, 'tep', f.key)
-    try {
-      if (await sizeOf(path) === f.bytes) { if (flag === '--verify' && f.sha && await hashFile(path) !== f.sha) throw new Error('bản sao bị hỏng'); kept++ }
-      else if (flag === '--verify') throw new Error('thiếu trong bản sao')
-      else { await copy(f, path); copied++ }
-    }
-    catch (err) { await rm(`${path}.part`, { force: true }); bad.push(`${f.name} (${f.key}): ${err.message}`) }
+// memories đọc trước rolls và reel_items: thêm ảnh đúng lúc đang sao lưu thì chỉ dư dòng con, lệnh khôi phục biết bỏ
+const data = {}
+for (const t of ['couples', 'members', 'memories', ...Object.keys(TABLES).filter(t => !['couples', 'members', 'memories'].includes(t))]) data[t] = await table(t, TABLES[t])
+const live = data.memories.filter(m => m.status === 'ready' && !m.purging_at)
+const files = [...live.map(originalOf), ...data.letters.filter(l => l.sealed_at && l.bytes).map(recordingOf)]
+const book = join(root, LEDGER), ledger = await readJson(book).catch((err) => { if (err.code === 'ENOENT') return {}; throw new Error(`${LEDGER} bị hỏng: ${err.message}`) })
+let unsure = 0, copied = 0, kept = 0; const bad = []
+const at = key => join(root, 'tep', key)
+const trouble = async (name, key, err) => { await rm(`${at(key)}.part`, { force: true }); bad.push(`${name} (${key}): ${err.message}`) }
+await pool(files, async (f) => {
+  try {
+    const sha = f.sha ?? ledger[f.key]?.sha256 // thư ghi âm, video: mã băm nằm trong sổ
+    if (await sizeOf(at(f.key)) === f.bytes && (sha || verify)) { if (!sha) unsure++; else if (verify && await hashFile(at(f.key)) !== sha) throw new Error('bản sao bị hỏng'); kept++ }
+    else if (verify) throw new Error('thiếu trong bản sao')
+    else { const got = await copy(f.key, at(f.key), f); if (!f.sha) ledger[f.key] = got; copied++ }
   }
-}))
-if (flag !== '--verify') { await mkdir(join(root, 'du-lieu'), { recursive: true }); await writeFile(join(root, 'du-lieu', `${new Date().toISOString().replace(/[:.]/g, '-')}.json`), JSON.stringify(data)) }
-console.log(flag === '--verify' ? `Đã đối chiếu ${files.length} tệp, ${kept} tệp còn tốt.` : `Chép mới ${copied} tệp, ${kept} tệp đã có.`)
+  catch (err) { await trouble(f.name, f.key, err) }
+})
+
+/* Bản hiển thị: database không giữ mã băm nên ghi sổ riêng ngay lúc chép */
+const save = () => saveText(book, JSON.stringify(ledger)), lacking = new Set()
+let drawn = 0, same = 0, saving = Promise.resolve()
+await pool(live.flatMap(m => displayKeys(m).map(key => ({ key, m }))), async ({ key, m }) => {
+  const size = await sizeOf(at(key)), known = ledger[key]
+  try {
+    if (known && size === known.bytes) { if (verify && await hashFile(at(key)) !== known.sha256) throw new Error('bản hiển thị trong bản sao bị hỏng'); same++ }
+    else if (verify) { if (known && size >= 0) throw new Error('bản hiển thị trong bản sao bị hỏng'); lacking.add(m.id) }
+    else { ledger[key] = await copy(key, at(key)); if (++drawn % 200 === 0) await (saving = saving.then(save)) }
+  }
+  catch (err) { await trouble(`Bản hiển thị của ${m.file_name}`, key, err) }
+})
+if (!verify) {
+  await saving; await mkdir(join(root, 'du-lieu'), { recursive: true }); await save()
+  await saveText(join(root, 'du-lieu', `${new Date().toISOString().replace(/[:.]/g, '-')}.json`), JSON.stringify(data))
+}
+console.log(verify ? `Đã đối chiếu ${files.length} tệp gốc, ${kept} tệp còn tốt; ${same} bản hiển thị còn tốt.` : `Chép mới ${copied} tệp, ${kept} tệp đã có. Bản hiển thị: chép mới ${drawn}, đã có ${same}.`)
+if (lacking.size) console.log(`Thiếu bản hiển thị của ${lacking.size} tấm. Đây không phải mất ảnh gốc: chạy lại lệnh sao lưu để chép thêm, hoặc để lệnh khôi phục tạo lại.`)
+if (unsure) console.log(`${unsure} thư ghi âm hoặc video mới đối chiếu được dung lượng. Chạy lại lệnh sao lưu một lần để ghi mã băm.`)
 if (bad.length) { console.error(`${bad.length} tệp có vấn đề:\n${bad.join('\n')}`); process.exitCode = 1 }

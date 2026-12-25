@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto'
-import sharp from 'sharp'
+
+export { filmStrip } from '../lib/display.mjs'
 
 /** "+16.4637+107.5909/" ở cả iPhone lẫn Android */
 const ISO6709 = /([+-]\d{2}(?:\.\d+)?)([+-]\d{3}(?:\.\d+)?)/
@@ -44,25 +45,4 @@ export async function hashObject(key: string) {
   const h = createHash('sha256')
   for await (const c of await getStream(key)) h.update(c)
   return h.digest('hex')
-}
-
-/** Ghép khung hình thành một đoạn phim. Video ngang thì phim chạy dọc và ngược lại, để đoạn phim luôn vừa ô cửa slide. */
-export async function filmStrip(frames: Buffer[]) {
-  const first = frames[0] ? await sharp(frames[0], { limitInputPixels: 20e6 }).metadata() : { width: 16, height: 9 }
-  const tall = first.width >= first.height // phim chạy dọc
-  const long = 640, r = Math.min(2.4, Math.max(first.width / first.height, first.height / first.width))
-  const fw = tall ? Math.round(long * 1.2) : Math.round(long * 1.2 / r), fh = tall ? Math.round(fw / r) : Math.round(long * 1.2)
-  const gap = 14, band = 74, n = 3
-  const w = tall ? fw + band * 2 : n * fw + (n + 1) * gap, h = tall ? n * fh + (n + 1) * gap : fh + band * 2
-  const along = tall ? h : w, holes: string[] = []
-  for (let p = 18; p + 34 < along; p += 62) for (const q of [20, (tall ? w : h) - 54]) holes.push(tall ? `<rect x="${q}" y="${p}" width="34" height="32" rx="6"/>` : `<rect x="${p}" y="${q}" width="32" height="34" rx="6"/>`)
-  const layers = [{ input: Buffer.from(`<svg width="${w}" height="${h}"><g fill="#FAFCFB">${holes.join('')}</g></svg>`), left: 0, top: 0 }]
-  for (let i = 0; i < n; i++) {
-    const src = frames[Math.min(i, frames.length - 1)]
-    const input = src
-      ? await sharp(src, { limitInputPixels: 20e6 }).resize(fw, fh, { fit: 'cover' }).toBuffer()
-      : await sharp({ create: { width: fw, height: fh, channels: 3, background: '#3a2417' } }).png().toBuffer() // máy gửi không đọc được video: khung chưa tráng
-    layers.push({ input, left: tall ? band : gap + i * (fw + gap), top: tall ? gap + i * (fh + gap) : band })
-  }
-  return sharp({ create: { width: w, height: h, channels: 3, background: '#15110F' } }).composite(layers).png().toBuffer()
 }

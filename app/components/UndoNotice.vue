@@ -32,6 +32,6 @@ defineExpose({ show })
 .spot { position: fixed; left: 0; right: 0; bottom: calc(84px + var(--nav) + env(safe-area-inset-bottom)); display: flex; justify-content: center; pointer-events: none; z-index: var(--z-notice); padding: 0 12px; }
 .notice { pointer-events: auto; display: flex; align-items: center; gap: 8px; background: var(--ink); color: var(--glass); padding: 4px 4px 4px 18px; min-height: 52px; font: var(--text-label); border-radius: var(--radius-control); }
 .notice > span { padding-right: 14px; }
-button { min-height: 44px; padding: 0 14px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; font-variant-numeric: tabular-nums; }
+button { flex: none; white-space: nowrap; min-height: 44px; padding: 0 14px; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; font-variant-numeric: tabular-nums; }
 button:focus-visible { box-shadow: inset 0 0 0 2px var(--glass); }
 </style>

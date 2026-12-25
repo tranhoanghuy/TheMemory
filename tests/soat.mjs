@@ -101,7 +101,7 @@ const check = async (page, where) => {
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, state = await p.context().storageState()
 await Promise.all(['light', 'dark'].flatMap(theme => [{}, phone].map(async (kind) => {
   const page = await open({ ...kind, storageState: state }); await page.addInitScript(t => localStorage.setItem('light', t), theme)
-  for (const path of ['/', '/kho', '/thu', '/settings', '/thung-rac', '/offline', '/xem#x']) { await page.goto(U + path); await page.waitForTimeout(900); await check(page, `${path} ${theme} ${kind === phone ? 'điện thoại' : 'máy tính'}`) }
+  for (const path of ['/', '/kho', '/thu', '/settings', '/thung-rac', '/khong-goi-lai', '/offline', '/xem#x']) { await page.goto(U + path); await page.waitForTimeout(900); await check(page, `${path} ${theme} ${kind === phone ? 'điện thoại' : 'máy tính'}`) }
 })))
 await out.goto(`${U}/login`); await out.waitForLoadState('networkidle'); await check(out, '/login')
 await p.goto(`${U}/kho`); await p.locator('.tile').first().click(); await p.waitForTimeout(900); await check(p, 'xem một tấm')
