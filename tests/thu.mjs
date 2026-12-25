@@ -51,13 +51,21 @@ ok('chưa có tệp thì không niêm phong được', (await call(p, 'POST', `/
 // Tua tới ngày mở
 const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }); await admin.from('letters').update({ opens_on: day(0) }).in('id', ids)
 ok('người ngoài không đọc được thư đã tới ngày', (await Promise.all(ids.map(id => call(x, 'GET', `/api/letters/${id}`)))).every(r => r.status === 404) && (await call(x, 'GET', '/api/letters')).data.items.length === 0)
-await q.goto(`${U}/thu`); await q.waitForLoadState('networkidle'); await shot(q, 'm-thu')
+const mine = async (c, id) => (await call(c, 'GET', '/api/letters')).data.items.find(l => l.id === id).opened
+// Người viết mở cả ba lá trước: người nhận vẫn còn nguyên
+for (const id of ids) await call(p, 'GET', `/api/letters/${id}`)
+ok('mỗi người có lần mở riêng', await mine(p, ids[0]) === true && await mine(q, ids[0]) === false)
+ok('không đọc thẳng được ai đã mở thư', !!(await direct.from('letter_views').select('*')).error)
+await p.goto(U); await p.waitForLoadState('networkidle'); ok('đã mở hết thì không báo nữa', (await p.locator('a[href="/thu"]').first().innerText()).trim() === 'Thư')
+await q.goto(`${U}/thu`); await q.waitForLoadState('networkidle'); await shot(q, 'm-thu'); ok('người nhận vẫn thấy Mở được rồi', await q.getByRole('heading', { name: 'Mở được rồi' }).count() === 1 && await btn(q, 'Mở thư').count() === 3)
 ok('không tràn ngang', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 ok('nút từ 44px', await q.evaluate(() => [...document.querySelectorAll('button, a, input')].filter(e => e.offsetParent).every(e => e.getBoundingClientRect().height >= 43.5)))
-await btn(q, 'Mở thư').first().tap(); await q.getByText(secret).waitFor(); await q.waitForTimeout(300); await shot(q, 'm-thu-mo'); await btn(q, 'Đóng').tap()
+await btn(q, 'Mở thư').first().tap(); ok('người nhận vẫn có cảnh gỡ băng', await q.locator('.letter.unseal .tin').waitFor({ timeout: 4000 }).then(() => true, () => false)); await q.getByText(secret).waitFor(); await q.waitForTimeout(300); await shot(q, 'm-thu-mo'); await btn(q, 'Đóng').tap()
 await q.waitForTimeout(200); ok('đóng thư thì con trỏ bàn phím không bị lạc', await q.evaluate(() => document.activeElement !== document.body)); ok('đọc được, chuyển sang Đã mở', await q.locator('.read li').first().waitFor().then(() => true))
 for (const tag of ['audio', 'video']) {
   await btn(q, 'Mở thư').first().tap(); const m = q.locator('dialog[open] audio, dialog[open] video'); await m.waitFor()
   ok(`thư ${tag} phát được`, await m.evaluate(async (e) => { e.muted = true; await e.play(); await new Promise(r => setTimeout(r, 700)); return e.currentTime > 0.2 }).catch(e => e.message) === true); await btn(q, 'Đóng').tap(); await q.waitForTimeout(400)
 }
+await q.locator('.read button').first().tap(); await q.locator('dialog[open] .letter').waitFor(); ok('mở lại lần sau thì không gỡ băng nữa', await q.locator('.letter.unseal').count() === 0); await btn(q, 'Đóng').tap()
+
 await browser.close(); console.log(bad ? `${bad} mục hỏng` : 'Tất cả đạt'); process.exitCode = bad ? 1 : 0
