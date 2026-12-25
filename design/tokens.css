@@ -1,0 +1,148 @@
+/* BÀN SOI PHIM: design token. Nguồn duy nhất cho giao diện và chuyển động.
+   Luật ánh sáng: đèn nằm DƯỚI mặt kính. Vật đục chặn sáng, nên bóng tỏa đều
+   quanh vật và không bao giờ đổ xuống (offset y luôn bằng 0). */
+
+:root {
+  color-scheme: light;
+
+  /* Mặt kính */
+  --glass: #EEF2F1;
+  --glass-hot: #FAFCFB;      /* ngay trên bóng đèn */
+  --glass-dim: #DDE5E3;      /* rìa bàn, xa bóng đèn */
+  --table-light:
+    radial-gradient(60% 45% at 27% 22%, var(--glass-hot), transparent 72%),
+    radial-gradient(55% 50% at 76% 64%, var(--glass-hot), transparent 70%),
+    radial-gradient(130% 120% at 50% 45%, transparent 55%, var(--glass-dim));
+
+  /* Mực */
+  --ink: #14191A;
+  --ink-soft: #4B5758;       /* chữ phụ */
+  --rule: #C2CDCA;           /* đường kẻ trang trí */
+  --rule-control: #74817F;   /* viền nút, ô nhập: từ 3:1 */
+
+  /* Bút sáp: chỉ nét đánh dấu và hành động chính */
+  --wax: #D6362B;
+  --wax-press: #B4281E;
+  --on-wax: #FFFFFF;
+
+  /* Phim: giống nhau ở cả hai chế độ, vì phim không đổi màu theo phòng */
+  --film: #15110F;
+  --film-code: #E08A2E;      /* chỉ mã khung hình, chỉ trên --film */
+
+  --perf-light: #FAFCFB;     /* ánh đèn lọt qua lỗ phim */
+
+  /* Khung slide: nhựa đục, đèn ở dưới nên tối hơn mặt kính */
+  --mount: #D3DAD7;
+  --mount-edge: #AEBAB6;
+  --on-mount: #14191A;
+
+  /* Ảnh chưa soi */
+  --film-rest: saturate(.7) contrast(.86) brightness(1.07);
+  --film-seen: none;
+
+  /* Độ cao: càng xa kính, viền tối càng loãng và ánh sáng luồn vào càng nhiều */
+  --lift-0: 0 0 1px rgb(20 25 26 / .55), 0 0 5px rgb(20 25 26 / .14);
+  --lift-1: 0 0 2px rgb(20 25 26 / .30), 0 0 18px 2px rgb(20 25 26 / .16);
+  --lift-2: 0 0 0 1px rgb(255 255 255 / .85), 0 0 56px 10px rgb(20 25 26 / .20);
+
+  /* Chữ */
+  --font-ui: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --font-note: "Shantell Sans", "Comic Sans MS", cursive;  /* chỉ ghi chú của người dùng */
+  --wdth-title: 116%;        /* bè ngang như chữ in viền phim */
+  --wdth-ui: 100%;
+  --wdth-tight: 82%;         /* nhãn trong Kho phim mật độ cao */
+
+  /* Dấu chồng (ữ, ế, ở) cần chỗ: line-height không dưới 1.18 */
+  --text-display: 600 clamp(2.25rem, 1.55rem + 2.9vw, 4.25rem) / 1.18 var(--font-ui);
+  --text-title:   600 clamp(1.625rem, 1.35rem + 1.15vw, 2.375rem) / 1.22 var(--font-ui);
+  --text-heading: 600 1.25rem / 1.35 var(--font-ui);
+  --text-body:    400 1.0625rem / 1.6 var(--font-ui);
+  --text-label:   550 .9375rem / 1.35 var(--font-ui);
+  --text-small:   450 .875rem / 1.45 var(--font-ui);
+  --text-code:    600 .75rem / 1.2 var(--font-ui);
+  --text-note:    430 1.3125rem / 1.5 var(--font-note);
+
+  /* Khoảng cách */
+  --s-1: 4px;  --s-2: 8px;  --s-3: 12px; --s-4: 20px;
+  --s-5: 32px; --s-6: 52px; --s-7: 84px; --s-8: 136px;
+  --touch: 44px;
+  --gutter: clamp(16px, 4.5vw, 72px);
+
+  --mm: 4px;                 /* 1mm phim thật; xem .film-scale bên dưới */
+  --radius-control: 3px;
+  --tilt-max: 3deg;
+
+  /* Kính lúp: giá trị khởi điểm, tinh chỉnh ở Bước 4 */
+  --loupe-size: 232px;
+  --loupe-zoom: 2.4;
+  --loupe-lift: 0px;
+  --loupe-ring: #15110F;
+
+  /* Spring: "stiffness damping mass" */
+  --spring-press:  700 40 .6;   /* nhấn nút */
+  --spring-loupe:  900 54 .8;   /* kính bám con trỏ, không nảy */
+  --spring-place:  420 30 1;    /* slide chạm kính, nảy rất khẽ */
+  --spring-lift:   240 32 1.1;  /* nhấc slide, mở toàn màn hình */
+  --spring-drawer: 170 31 1.5;  /* ngăn tủ, vật nặng nhất */
+  --glide: 325ms;               /* quán tính khi thả tay kéo bàn */
+  --fade: 140ms;                /* thay spring khi giảm chuyển động */
+
+  /* Thứ tự lớp */
+  --z-table: 0; --z-lifted: 10; --z-nav: 20; --z-sheet: 30; --z-loupe: 40; --z-notice: 50;
+
+  /* Vòng focus */
+  --focus: 0 0 0 2px var(--glass), 0 0 0 4px var(--ink);
+}
+
+/* Hình học phim 35mm theo tỉ lệ thật.
+   calc() chốt giá trị tại nơi khai báo, nên phần tử nào đổi --mm
+   phải mang class .film-scale để các số đo được tính lại. */
+:root, .film-scale {
+  --mount-size: calc(50 * var(--mm));
+  --frame-long: calc(36 * var(--mm));
+  --frame-short: calc(24 * var(--mm));
+  --strip-height: calc(35 * var(--mm));
+  --perf-pitch: calc(4.75 * var(--mm));
+  --perf-w: calc(1.98 * var(--mm));
+  --perf-h: calc(2.79 * var(--mm));
+  --radius-mount: calc(1.5 * var(--mm));
+  --radius-frame: calc(.4 * var(--mm));
+  --radius-perf: calc(.5 * var(--mm));
+}
+
+/* Điện thoại: kính nhỏ hơn và nằm trên ngón tay */
+@media (pointer: coarse) {
+  :root { --loupe-size: 168px; --loupe-lift: 104px; }
+}
+
+/* PHÒNG TỐI: đèn bàn tắt gần hết, còn ánh đỏ an toàn lọt qua kính */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --glass: #1B1210;
+  --glass-hot: #43170F;
+  --glass-dim: #100A09;
+
+  --ink: #F0DDD1;
+  --ink-soft: #B99D90;
+  --rule: #4A2F28;
+  --rule-control: #94705F;
+
+  /* Bút sáp đỏ biến mất dưới đèn đỏ, nên trong phòng tối dùng bút sáp vàng */
+  --wax: #F2CD6B;
+  --wax-press: #D9B14A;
+  --on-wax: #1B1210;
+
+  --perf-light: #A63A24;
+
+  --mount: #33221D;
+  --mount-edge: #5A3B31;
+  --on-mount: #F0DDD1;
+
+  --loupe-ring: #6B4638;     /* vành kính bắt ánh đỏ, không chìm vào phòng tối */
+
+  --film-rest: sepia(.55) saturate(.8) hue-rotate(-22deg) brightness(.66);
+
+  --lift-0: 0 0 1px rgb(0 0 0 / .9), 0 0 6px rgb(0 0 0 / .5);
+  --lift-1: 0 0 1px rgb(255 98 64 / .45), 0 0 20px 3px rgb(0 0 0 / .5);
+  --lift-2: 0 0 0 1px rgb(255 98 64 / .55), 0 0 60px 12px rgb(0 0 0 / .6);
+}

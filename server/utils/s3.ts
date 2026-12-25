@@ -1,0 +1,57 @@
+import { AwsClient } from 'aws4fetch'
+
+/** Kho tệp theo giao thức S3: Cloudflare R2 khi chạy thật, VersityGW khi chạy trên máy */
+let client: AwsClient | undefined
+const aws = () => client ??= new AwsClient({ accessKeyId: config().S3_ACCESS_KEY_ID, secretAccessKey: config().S3_SECRET_ACCESS_KEY, region: config().S3_REGION, service: 's3', retries: 3 })
+const url = (key: string, q: Record<string, string> = {}) => {
+  const u = new URL(`${config().S3_ENDPOINT.replace(/\/$/, '')}/${config().S3_BUCKET}/${key}`)
+  for (const [k, v] of Object.entries(q)) u.searchParams.set(k, v)
+  return u.toString()
+}
+const tag = (xml: string, name: string) => new RegExp(`<${name}>([^<]*)</${name}>`).exec(xml)?.[1]
+
+async function call(key: string, init: { method?: string, body?: string | Uint8Array<ArrayBuffer>, headers?: Record<string, string> } = {}, q: Record<string, string> = {}) {
+  const r = await aws().fetch(url(key, q), init)
+  if (!r.ok) {
+    const text = await r.text()
+    console.error('[s3]', init.method ?? 'GET', r.status, tag(text, 'Code'))
+    throw Object.assign(new Error('s3'), { status: r.status, code: tag(text, 'Code') })
+  }
+  return r
+}
+
+export const originalKey = (couple: string, id: string) => `${couple}/${id}/original`
+export const sizeKey = (couple: string, id: string, size: 'sm' | 'hi') => `${couple}/${id}/${size}.webp`
+
+export async function startMultipart(key: string, type: string) {
+  const id = tag(await (await call(key, { method: 'POST', headers: { 'content-type': type } }, { uploads: '' })).text(), 'UploadId')
+  if (!id) throw new Error('s3: thiếu UploadId')
+  return id.replaceAll('&amp;', '&')
+}
+export async function listParts(key: string, uploadId: string) {
+  const xml = await (await call(key, {}, { uploadId, 'max-parts': '1000' })).text()
+  return [...xml.matchAll(/<Part>([\s\S]*?)<\/Part>/g)].map(m => ({ n: Number(tag(m[1]!, 'PartNumber')), etag: tag(m[1]!, 'ETag')!, size: Number(tag(m[1]!, 'Size')) }))
+}
+export async function finishMultipart(key: string, uploadId: string, parts: { n: number, etag: string }[]) {
+  const body = `<CompleteMultipartUpload>${[...parts].sort((a, b) => a.n - b.n).map(p => `<Part><PartNumber>${p.n}</PartNumber><ETag>${p.etag}</ETag></Part>`).join('')}</CompleteMultipartUpload>`
+  const xml = await (await call(key, { method: 'POST', body }, { uploadId })).text()
+  if (/<Error>/.test(xml)) throw new Error('s3: không ghép được tệp') // S3 có thể trả 200 kèm lỗi
+}
+export const abortMultipart = (key: string, uploadId: string) => call(key, { method: 'DELETE' }, { uploadId }).catch(() => {})
+export const getObject = async (key: string) => Buffer.from(await (await call(key)).arrayBuffer())
+export const putObject = (key: string, body: Buffer, type: string) =>
+  call(key, { method: 'PUT', body: new Uint8Array(body), headers: { 'content-type': type, 'cache-control': 'private, max-age=31536000, immutable' } })
+export const deleteObject = (key: string) => call(key, { method: 'DELETE' }).catch(() => {})
+
+export async function signPart(key: string, uploadId: string, n: number) {
+  return (await aws().sign(url(key, { uploadId, 'partNumber': String(n), 'X-Amz-Expires': '3600' }), { method: 'PUT', aws: { signQuery: true } })).url
+}
+/** Link xem có hạn. Mốc ký làm tròn 6 giờ để link giữ nguyên và trình duyệt dùng lại được cache. */
+export async function signView(key: string) {
+  const step = 6 * 3600e3, at = new Date(Math.floor(Date.now() / step) * step).toISOString().replace(/[:-]|\.\d{3}/g, '')
+  return (await aws().sign(url(key, { 'X-Amz-Expires': '86400' }), { method: 'GET', aws: { signQuery: true, datetime: at } })).url
+}
+export async function signDownload(key: string, name: string) {
+  const disposition = `attachment; filename="anh"; filename*=UTF-8''${encodeURIComponent(name)}`
+  return (await aws().sign(url(key, { 'X-Amz-Expires': '300', 'response-content-disposition': disposition }), { method: 'GET', aws: { signQuery: true } })).url
+}

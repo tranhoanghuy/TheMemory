@@ -1,0 +1,37 @@
+@import "tailwindcss";
+@import "../../../design/fonts/fonts.css";
+@import "../../../design/tokens.css";
+
+@theme inline {
+  --color-glass: var(--glass);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-wax: var(--wax);
+  --font-ui: var(--font-ui);
+  --font-note: var(--font-note);
+}
+
+@layer base {
+  html, body { height: 100%; }
+  body { background: var(--glass); color: var(--ink); font: var(--text-body); -webkit-tap-highlight-color: transparent; }
+  h1, h2 { font: var(--text-title); font-stretch: var(--wdth-title); letter-spacing: -.01em; }
+  :focus-visible { outline: 0; box-shadow: var(--focus); }
+}
+
+@layer components {
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: var(--touch); min-width: var(--touch); padding: 0 16px;
+    border: 1px solid var(--rule-control); border-radius: var(--radius-control);
+    background: var(--glass); color: var(--ink); font: var(--text-label); white-space: nowrap; cursor: pointer;
+  }
+  .btn:active { background: var(--glass-dim); }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--glass); }
+  .btn.main { background: var(--wax); border-color: var(--wax); color: var(--on-wax); }
+  .btn.main:active { background: var(--wax-press); }
+  label { display: block; font: var(--text-label); margin: 16px 0 6px; }
+  .field { display: block; width: 100%; min-height: 48px; padding: 10px 12px; border: 1px solid var(--rule-control); border-radius: var(--radius-control); background: var(--glass-hot); color: var(--ink); font: var(--text-body); }
+  .field:disabled { opacity: .5; }
+  .error { margin-top: 14px; padding: 10px 14px; border-left: 4px solid var(--wax); background: var(--glass-dim); font: var(--text-label); }
+}

@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bước 2: Design token</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="tokens.css">
+<script>
+const q=new URLSearchParams(location.search).get('theme');
+if((q||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark')document.documentElement.dataset.theme='dark';
+</script>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:var(--table-light) fixed,var(--glass);color:var(--ink);font:var(--text-body);padding:var(--s-5) var(--gutter) var(--s-7);overflow-x:hidden}
+h1{font:var(--text-display);font-stretch:var(--wdth-title);letter-spacing:-.02em;max-width:15ch;text-wrap:balance}
+h2{font:var(--text-title);font-stretch:var(--wdth-title);letter-spacing:-.01em;margin-bottom:var(--s-3)}
+p{max-width:62ch}.soft{color:var(--ink-soft)}
+section{margin-top:var(--s-8)}section>p{margin-bottom:var(--s-5)}
+button{font:var(--text-label);min-height:var(--touch);padding:0 var(--s-4);border-radius:var(--radius-control);border:1px solid var(--rule-control);background:transparent;color:var(--ink);cursor:pointer}
+button.main{background:var(--wax);border-color:var(--wax);color:var(--on-wax)}button.main:active{background:var(--wax-press)}
+:focus-visible{outline:0;box-shadow:var(--focus)}
+.top{display:flex;justify-content:flex-end;margin-bottom:var(--s-5)}
+.hero{display:grid;grid-template-columns:1.1fr 1fr;gap:var(--s-6);align-items:center}
+.hero p{margin-top:var(--s-4)}
+
+/* slide */
+.mount{width:var(--mount-size);height:var(--mount-size);flex:none;position:relative;display:grid;place-items:center;border-radius:var(--radius-mount);background:var(--mount);border:1px solid var(--mount-edge);box-shadow:var(--lift-0);color:var(--on-mount)}
+.mount .win{width:var(--frame-long);height:var(--frame-short);border-radius:var(--radius-frame);background:var(--c,var(--film));overflow:hidden;box-shadow:inset 0 0 0 1px rgb(0 0 0/.25)}
+.mount .win svg{display:block;width:100%;height:100%}
+.mount b,.mount i{position:absolute;left:calc(4*var(--mm));right:calc(3*var(--mm));font:var(--text-small);font-style:normal}
+.mount b{top:calc(3*var(--mm));font-weight:600}.mount i{bottom:calc(3*var(--mm))}
+.rest svg{filter:var(--film-rest)}
+.pair{position:relative;height:clamp(300px,34vw,430px);--mm:clamp(3.9px,.42vw,6px)}
+.pair .mount{position:absolute}.pair .mount:first-child{left:0;top:0;transform:rotate(-2.2deg)}.pair .mount:last-child{right:0;bottom:0;transform:rotate(1.4deg);box-shadow:var(--lift-1)}
+.sw{display:flex;flex-wrap:wrap;gap:var(--s-5) var(--s-4);--mm:3.4px}
+.sw .mount:nth-child(3n+1){transform:rotate(-1.3deg)}.sw .mount:nth-child(3n){transform:rotate(1.8deg)}
+
+table{border-collapse:collapse;margin-top:var(--s-6);width:100%;max-width:760px}
+th,td{text-align:left;padding:var(--s-3) var(--s-3) var(--s-3) 0;border-bottom:1px solid var(--rule);font:var(--text-small)}
+th{font-weight:600}td:last-child,td:nth-child(2){font-variant-numeric:tabular-nums;white-space:nowrap}
+.chip{display:inline-block;padding:3px 9px;border:1px solid var(--rule)}
+
+.type{display:grid;grid-template-columns:150px 1fr;gap:var(--s-4) var(--s-5);align-items:baseline}
+.type>span{font:var(--text-small);color:var(--ink-soft)}.type>div{min-width:0;overflow-wrap:anywhere}
+
+.strip{--mm:clamp(4px,.5vw,6px);background:var(--film);height:var(--strip-height);width:calc(152*var(--mm));max-width:calc(100% + var(--gutter));margin-right:calc(-1*var(--gutter));position:relative;overflow:hidden;display:flex;gap:calc(2*var(--mm));align-items:center;padding-left:calc(1*var(--mm));box-shadow:var(--lift-0)}
+.strip::before,.strip::after{content:"";position:absolute;left:0;right:0;height:var(--perf-h);background:repeating-linear-gradient(90deg,transparent 0 calc(1.4*var(--mm)),var(--perf-light) 0 calc(1.4*var(--mm) + var(--perf-w)),transparent 0 var(--perf-pitch))}
+.strip::before{top:calc(2*var(--mm))}.strip::after{bottom:calc(2*var(--mm))}
+.strip>div{width:var(--frame-long);height:var(--frame-short);flex:none;overflow:hidden;border-radius:var(--radius-frame)}.strip svg{width:100%;height:100%;display:block}
+.code{display:inline-block;background:var(--film);color:var(--film-code);font:var(--text-code);font-stretch:var(--wdth-title);letter-spacing:.06em;padding:6px 10px}
+.bars{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--s-4);margin-top:var(--s-6)}
+.bars div{font:var(--text-small)}.bars div::before{content:"";display:block;height:12px;width:var(--w);background:var(--ink);margin-bottom:var(--s-2)}
+
+.lift{display:flex;flex-wrap:wrap;gap:var(--s-6);--mm:3.8px;padding:var(--s-3)}
+.lift figcaption{font:var(--text-small);margin-top:var(--s-4);max-width:190px}
+
+.lane{display:grid;grid-template-columns:230px 1fr;gap:var(--s-4);align-items:center;border-bottom:1px solid var(--rule);padding:var(--s-3) 0}
+.lane span{font:var(--text-small);color:var(--ink-soft);display:block}
+.track{height:64px;position:relative;min-width:0}.track .mount{--mm:1.2px;position:absolute;left:0;top:2px;will-change:transform}
+.acts{display:flex;gap:var(--s-3);flex-wrap:wrap;margin-top:var(--s-5)}
+
+.note{font:var(--text-note);max-width:30ch}
+.mark{position:relative;display:inline-block;padding:0 .15em}
+.mark svg{position:absolute;inset:-14% -5%;width:110%;height:128%;overflow:visible}
+.mark path{fill:none;stroke:var(--wax);stroke-width:4;stroke-linecap:round;vector-effect:non-scaling-stroke}
+@media(max-width:760px){.hero,.lane{grid-template-columns:1fr}.lane{gap:var(--s-2)}.type{grid-template-columns:1fr;gap:var(--s-1)}.type>div{margin-bottom:var(--s-4)}section{margin-top:var(--s-7)}.sw{--mm:2.95px;gap:var(--s-4) var(--s-3)}.lift{--mm:3.4px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="hue" viewBox="0 0 360 240" preserveAspectRatio="xMidYMid slice">
+<rect width="360" height="240" fill="#E9B27A"/><rect width="360" height="70" fill="#7E9DB0"/><rect y="50" width="360" height="42" fill="#C9AE98"/>
+<circle cx="248" cy="104" r="17" fill="#FFE9BE"/>
+<path d="M0 126 58 96l50 20 62-36 74 40 54-18 62 26v20H0z" fill="#56666B"/><path d="M0 134h360v106H0z" fill="#8F8A80"/>
+<path d="M214 138h70l-14 8h-40zM222 154h50l-9 6h-28zM232 172h34l-7 6h-19z" fill="#F7D29A"/>
+<path d="M0 126h360v9H0z" fill="#2B3A38"/><path d="M34 126v-8q18-20 36 0v8zm42 0v-8q18-20 36 0v8zm42 0v-8q18-20 36 0v8z" fill="none" stroke="#2B3A38" stroke-width="4"/>
+<path d="M92 196q58 22 128 0l-14 17H108z" fill="#1E2322"/><path d="M128 199q26-30 56 0z" fill="#6B3B2A"/>
+</symbol></defs></svg>
+
+<div class="top"><button id="theme" type="button"></button></div>
+<header class="hero">
+  <div><h1>Những ngày mình yêu nhau ở Huế</h1>
+  <p>Đèn nằm dưới mặt kính. Mọi màu, bóng và chuyển động ở đây đều suy ra từ một điều đó.</p></div>
+  <div class="pair film-scale">
+    <div class="mount rest"><b>Chưa soi</b><div class="win"><svg role="img" aria-label="Minh họa sông Hương lúc chiều, màu nhạt"><use href="#hue"/></svg></div></div>
+    <div class="mount"><b>Đã soi</b><div class="win"><svg role="img" aria-label="Minh họa sông Hương lúc chiều, màu đủ"><use href="#hue"/></svg></div></div>
+  </div>
+</header>
+
+<section><h2>Màu</h2><p>Bút sáp chỉ dùng để đánh dấu và cho hành động chính. Màu cam chỉ nằm trên phim đen. Trong phòng tối, bút sáp đổi sang vàng vì nét đỏ sẽ biến mất dưới đèn đỏ.</p>
+<div class="sw film-scale" id="sw"></div>
+<table><thead><tr><th>Cặp màu</th><th>Tương phản</th><th>Cần đạt</th></tr></thead><tbody id="cr"></tbody></table></section>
+
+<section><h2>Chữ</h2><p>Archivo cho giao diện, đổi độ bè theo vai trò. Shantell Sans chỉ xuất hiện khi một trong hai người viết.</p>
+<div class="type">
+<span>Display, 36–68px</span><div style="font:var(--text-display);font-stretch:var(--wdth-title);letter-spacing:-.02em;text-wrap:balance">Những ngày mình yêu nhau ở Huế</div>
+<span>Title, 26–38px</span><div style="font:var(--text-title);font-stretch:var(--wdth-title)">Cuộn Đà Lạt, tháng Chạp</div>
+<span>Heading, 20px</span><div style="font:var(--text-heading)">Tấm đầu tiên của hai đứa</div>
+<span>Body, 17px</span><div>Mưa cả buổi chiều. Hai đứa ngồi ở hiên quán cà phê, chờ tạnh rồi quên mất là đang chờ.</div>
+<span>Label, 15px</span><div style="font:var(--text-label)">Niêm phong thư</div>
+<span>Small, 14px, bản hẹp</span><div style="font:var(--text-small);font-stretch:var(--wdth-tight)">Thừa Thiên Huế, 14 ảnh, 2 video, chưa có ghi chú</div>
+<span>Mã khung, 12px</span><div><span class="code">HUẾ 2024 &nbsp; 17A</span></div>
+<span>Ghi chú, 21px</span><div class="note">Hôm đó <span class="mark">quên mang ô<svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path d="M12 9C35 1 88 0 97 17S62 40 32 37-3 26 5 13 40 3 62 5"/></svg></span>, mà lại thành ra vui.</div>
+</div></section>
+
+<section><h2>Kích thước</h2><p>Phim giữ đúng tỉ lệ thật: khung slide 50mm, khung hình 36 × 24mm, bước lỗ 4,75mm. Đổi <code>--mm</code> trên phần tử có class <code>film-scale</code> là cả tấm phim co giãn theo.</p>
+<div class="strip film-scale"><div><svg aria-hidden="true"><use href="#hue"/></svg></div><div><svg aria-hidden="true" style="transform:scale(1.5) translate(-9%,-6%)"><use href="#hue"/></svg></div><div><svg aria-hidden="true" style="transform:scale(2.1) translate(12%,-14%)"><use href="#hue"/></svg></div><div><svg aria-hidden="true" style="transform:scale(1.25) translate(6%,4%)"><use href="#hue"/></svg></div></div>
+<div class="bars" id="bars"></div></section>
+
+<section><h2>Độ cao</h2><p>Đèn ở dưới nên không có bóng đổ xuống. Vật sát kính có viền tối gọn. Càng nhấc lên, bóng càng loãng và ánh sáng luồn vào mép.</p>
+<div class="lift film-scale">
+<figure><div class="mount" style="box-shadow:var(--lift-0)"><div class="win"><svg aria-hidden="true"><use href="#hue"/></svg></div></div><figcaption>lift-0: nằm trên kính</figcaption></figure>
+<figure><div class="mount" style="box-shadow:var(--lift-1)"><div class="win"><svg aria-hidden="true"><use href="#hue"/></svg></div></div><figcaption>lift-1: đang được cầm hoặc focus</figcaption></figure>
+<figure><div class="mount" style="box-shadow:var(--lift-2)"><div class="win"><svg aria-hidden="true"><use href="#hue"/></svg></div></div><figcaption>lift-2: nhấc hẳn khỏi bàn</figcaption></figure>
+</div></section>
+
+<section><h2>Chuyển động</h2><p>Vật càng nặng càng chậm. Chỉ slide chạm kính mới được nảy, và nảy rất khẽ.</p>
+<div id="lanes"></div>
+<div class="acts"><button class="main" id="go" type="button">Đẩy phim</button></div></section>
+
+<script>
+const root=document.documentElement,v=n=>getComputedStyle(root).getPropertyValue(n).trim(),$=i=>document.getElementById(i);
+const SW=[['--glass','Mặt kính'],['--ink','Mực'],['--ink-soft','Mực nhạt'],['--wax','Bút sáp'],['--film','Phim'],['--film-code','Mã khung'],['--mount','Khung slide'],['--glass-hot','Trên bóng đèn']];
+const PAIRS=[['--ink','--glass','Chữ chính',4.5],['--ink-soft','--glass','Chữ phụ',4.5],['--ink-soft','--glass-dim','Chữ phụ ở rìa bàn',4.5],['--on-wax','--wax','Chữ trên nút chính',4.5],['--wax','--glass','Nét bút sáp',3],['--film-code','--film','Mã khung hình',4.5],['--on-mount','--mount','Chữ trên khung slide',4.5],['--rule-control','--glass','Viền nút',3]];
+const lum=h=>{const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:((x+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const ratio=(a,b)=>{const[x,y]=[lum(a),lum(b)].sort((p,q)=>q-p);return(x+.05)/(y+.05)};
+const num=(n,d)=>n.toFixed(d).replace('.',',');
+function paint(){
+ $('sw').innerHTML=SW.map(([t,n])=>`<div class="mount"><b>${n}</b><div class="win" style="--c:var(${t})"></div><i>${v(t)}</i></div>`).join('');
+ $('cr').innerHTML=PAIRS.map(([f,b,n,m])=>{const r=ratio(v(f),v(b));return`<tr><td><span class="chip" style="color:var(${f});background:var(${b})">${n}</span></td><td>${num(r,2)}:1</td><td>${num(m,1)}:1, ${r>=m?'đạt':'CHƯA ĐẠT'}</td></tr>`}).join('');
+ $('theme').textContent=root.dataset.theme==='dark'?'Bật đèn bàn':'Vào phòng tối';
+}
+$('theme').onclick=()=>{root.dataset.theme==='dark'?delete root.dataset.theme:root.dataset.theme='dark';paint()};
+paint();
+$('bars').innerHTML=[1,2,3,4,5,6,7,8].map(i=>`<div style="--w:var(--s-${i})">${v('--s-'+i)}</div>`).join('');
+
+const SP=[['press','Nhấn nút'],['loupe','Kính lúp bám con trỏ'],['place','Slide chạm kính'],['lift','Nhấc slide'],['drawer','Kéo ngăn tủ']];
+// Mô phỏng từ 0 tới 1 với bước cố định; dùng chung cho hiển thị và thời gian ổn định
+function curve([k,c,m]){let x=0,s=0,p=[0],last=0;for(let i=1;i<=2000;i++){s+=(-k*(x-1)-c*s)/m*.001;x+=s*.001;p.push(x);if(Math.abs(x-1)>.005)last=i}return{p,ms:last}}
+const lanes=SP.map(([n,l])=>{const s=v('--spring-'+n).split(/\s+/).map(Number),c=curve(s),d=document.createElement('div');d.className='lane';
+ d.innerHTML=`<div>${l}<span>${s.map(x=>String(x).replace('.',',')).join(' / ')}, ổn định sau ${c.ms}ms</span></div><div class="track"><div class="mount film-scale"><div class="win"><svg aria-hidden="true"><use href="#hue"/></svg></div></div></div>`;
+ $('lanes').append(d);return{...c,t:d.querySelector('.track'),e:d.querySelector('.mount')}});
+let side=0,raf=0;
+$('go').onclick=()=>{const from=side;side=1-side;cancelAnimationFrame(raf);
+ const at=(l,x)=>l.e.style.transform=`translateX(${(l.t.clientWidth-l.e.offsetWidth-8)*(from+(side-from)*x)}px)`;
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){lanes.forEach(l=>{at(l,1);l.e.animate([{opacity:0},{opacity:1}],parseFloat(v('--fade')))});return}
+ let t0;const f=t=>{t0??=t;const i=Math.round(t-t0);lanes.forEach(l=>at(l,l.p[Math.min(i,2000)]));if(i<2000)raf=requestAnimationFrame(f)};raf=requestAnimationFrame(f)};
+</script>
+</body></html>

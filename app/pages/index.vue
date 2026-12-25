@@ -1,0 +1,117 @@
+<script setup lang="ts">
+import type { MemoryEdit, ReelDrawer, TableSpace, UndoNotice, UploadGate } from '#components'
+import type { Memory, ReelPage } from '#shared/types/api'
+import { TABLE_MAX, TABLE_MAX_PHONE } from '#shared/utils/limits'
+
+const route = useRoute(), router = useRouter(), api = useApi(), me = useMe()
+const { jobs, arrivals } = useUploads()
+const space = useTemplateRef<InstanceType<typeof TableSpace>>('space')
+const gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
+const drawer = useTemplateRef<InstanceType<typeof ReelDrawer>>('drawer')
+const edit = useTemplateRef<InstanceType<typeof MemoryEdit>>('edit')
+const notice = useTemplateRef<InstanceType<typeof UndoNotice>>('notice')
+
+const agent = import.meta.server ? useRequestHeader('user-agent') ?? '' : ''
+const phone = () => import.meta.server ? /Mobi/.test(agent) : innerWidth < 760
+const today = () => new Intl.DateTimeFormat('sv-SE', import.meta.server ? { timeZone: 'Asia/Ho_Chi_Minh' } : {}).format(new Date())
+
+const { data, error, refresh, status } = await useAsyncData<ReelPage>('table', () => api<ReelPage>('/api/reels/view', {
+  query: { id: route.query.cuon, day: route.query.ngay, from: route.query.tu, size: phone() ? TABLE_MAX_PHONE : TABLE_MAX, today: today() },
+}), { watch: [() => route.query.cuon, () => route.query.ngay, () => route.query.tu], deep: true })
+
+const reel = computed(() => data.value?.reel ?? null)
+const items = computed<Slide[]>(() => data.value?.items.map((m, i) => ({ ...m, no: data.value!.from + i + 1 })) ?? [])
+const names = computed(() => [0, 1].map(s => me.value?.people?.find(p => p.slot === s)?.name ?? 'Người ấy'))
+const more = computed(() => !!data.value && !data.value.picked && data.value.total > data.value.items.length)
+const last = computed(() => !!data.value && data.value.from + data.value.items.length >= data.value.total)
+const reasons = { pinned: 'Cuộn đang ghim', this_day: 'Ngày này năm trước', latest: '', chosen: '' }
+const subtitle = computed(() => {
+  const d = data.value
+  if (!d?.reel) return ''
+  const when = d.day ? longDate(d.day) : d.reel.kind === 'undated' ? '' : dateRange(d.reel.first, d.reel.last)
+  const what = d.picked ? `bày ${d.items.length} trong ${d.total} tấm` : more.value ? `tấm ${d.from + 1} đến ${d.from + d.items.length} trên ${d.total}` : `${d.total} tấm`
+  return [reasons[d.reason], when, what].filter(Boolean).join(', ')
+})
+const go = (q: Record<string, string | undefined>) => router.push({ query: q })
+const nextBatch = () => go({ ...route.query as Record<string, string>, cuon: reel.value!.id, tu: last.value ? undefined : String(data.value!.from + data.value!.items.length) })
+
+/* Ảnh mới về thì bày thêm lên bàn, nhưng không đụng vào bàn khi đang xem một tấm */
+let busy = false, stale = false, timer = 0
+function renew() { clearTimeout(timer); timer = window.setTimeout(() => { if (busy) stale = true; else void refresh() }, 600) }
+watch(arrivals, renew)
+function hold(on: boolean) { busy = on; if (!on && stale) { stale = false; renew() } }
+onBeforeUnmount(() => clearTimeout(timer))
+
+function saved(m: Memory) {
+  const at = data.value!.items.findIndex(v => v.id === m.id), moved = data.value!.items[at]?.date !== m.date
+  if (at >= 0) data.value!.items[at] = m
+  if (moved) stale = true // đổi ngày có thể đổi cả cuộn: bày lại sau khi đặt tấm này xuống
+}
+async function remove(m: Slide) {
+  try { await $fetch(`/api/memories/${m.id}`, { method: 'PATCH', body: { deleted: true } }) }
+  catch (e) { return notice.value?.show(say(e)) }
+  space.value?.put()
+  stale = true
+  notice.value?.show('Đã xóa tấm này', async () => {
+    try { await $fetch(`/api/memories/${m.id}`, { method: 'PATCH', body: { deleted: false } }); renew() }
+    catch (e) { notice.value?.show(say(e)) }
+  })
+}
+const first = computed(() => jobs.value.find(j => ['sending', 'developing', 'offline'].includes(j.state)) ?? null)
+async function see(id: string) { if (route.query.cuon === id) await refresh(); else await go({ cuon: id }) }
+</script>
+
+<template>
+  <div>
+    <div v-if="error" class="lost">
+      <h1>{{ codeOf(error) === 'not_found' ? 'Cuộn này không còn nữa' : 'Chưa bày được bàn' }}</h1>
+      <p>{{ say(error) }}</p>
+      <button v-if="codeOf(error) === 'not_found'" type="button" class="btn" @click="go({})">Về bàn hôm nay</button>
+      <button v-else type="button" class="btn" @click="refresh()">Tải lại</button>
+    </div>
+    <TableSpace
+      v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :aria-busy="status === 'pending'"
+      :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`" :inset="data && data.days.length > 1 ? 62 : 0"
+      @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')"
+    >
+      <template #top>
+        <button v-if="reel" type="button" class="btn" @click="drawer?.open()">Đổi cuộn</button>
+        <button v-if="reel" type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button>
+        <NuxtLink to="/settings" class="btn" :class="{ wide: reel }">Cài đặt</NuxtLink>
+      </template>
+      <template v-if="data && data.days.length > 1" #days>
+        <DayStrip :days="data.days" :current="data.day" :total="reel!.total" @pick="go({ cuon: reel!.id, ngay: $event ?? undefined })" />
+      </template>
+      <template v-if="more" #bottom>
+        <button type="button" class="btn" @click="nextBatch">{{ last ? 'Bày lại từ đầu' : 'Bày tấm tiếp' }}</button>
+      </template>
+      <template #empty>
+        <div class="empty">
+          <button type="button" class="film-scale" @click="gate?.pick()">
+            <DevelopFrame v-if="first" :job="first" class="hole" /><span v-else class="hole" />
+            <strong>{{ first ? `Đang tráng, ${percent(first)}%` : 'Tấm đầu tiên của hai đứa' }}</strong>
+          </button>
+          <div class="ask">
+            <button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button>
+            <p>Hoặc kéo ảnh thả vào đây, hoặc dán. Ngày và nơi chụp sẽ tự điền từ ảnh.</p>
+          </div>
+        </div>
+      </template>
+    </TableSpace>
+    <UploadGate ref="gate" />
+    <UploadTray @see="see" />
+    <ReelDrawer ref="drawer" :current="reel" @pick="go({ cuon: $event })" @changed="refresh()" />
+    <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
+    <UndoNotice ref="notice" />
+  </div>
+</template>
+
+<style scoped>
+.empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; background: var(--table-light), var(--glass); padding: 80px 16px 40px; }
+.empty > button { --mm: clamp(4.6px, 1.35vmin, 8px); position: relative; width: var(--mount-size); height: var(--mount-size); background: var(--mount); border: 1px solid var(--mount-edge); border-radius: var(--radius-mount); box-shadow: var(--lift-1); transform: rotate(-1.4deg); cursor: pointer; color: var(--on-mount); display: grid; place-items: center; }
+.hole { width: var(--frame-long); height: var(--frame-short); background: var(--glass-hot); box-shadow: inset 0 0 0 1px var(--mount-edge); border-radius: var(--radius-frame); }
+.empty strong { position: absolute; left: 0; right: 0; bottom: calc(3.6 * var(--mm)); font: var(--text-label); font-size: clamp(.9375rem, calc(2.6 * var(--mm)), 1.25rem); font-variant-numeric: tabular-nums; }
+.ask { text-align: center; max-width: 34ch; } .ask p { margin-top: 14px; color: var(--ink-soft); }
+.lost { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: var(--gutter); background: var(--table-light), var(--glass); }
+@media (max-width: 760px) { .wide { display: none; } }
+</style>

@@ -1,0 +1,155 @@
+# VAI TRÒ
+Bạn là Design Director kiêm Creative Front-end Engineer, có tiêu chuẩn ngang các site đoạt Awwwards Site of the Year. Hãy thiết kế và code một web lưu giữ kỷ niệm tình yêu, đủ tinh tế để designer và FE chuyên nghiệp phải mở DevTools xem cách làm.
+
+# BỐI CẢNH
+- Cặp đôi: [Tên A] & [Tên B], bên nhau từ [dd/mm/yyyy]
+- Tên web: [tên]
+- Người dùng: chỉ hai người, có thể mời người thân xem
+- Thiết bị: xem chủ yếu trên điện thoại, trải nghiệm đầy đủ nhất trên desktop
+- Ngôn ngữ giao diện: tiếng Việt, giọng gần gũi, không sến
+- Cảm xúc cần đạt: lặng, gần, như cùng nhau mở lại hộp phim cũ
+
+# Ý TƯỞNG CHỦ ĐẠO: "BÀN SOI PHIM"
+Toàn bộ web là một chiếc bàn sáng (light table). Ảnh là phim slide, video là dải phim, ghi chú là nét bút sáp viết trên phim. Mọi quyết định UI, chuyển động và âm thanh phải bắt nguồn từ ẩn dụ này. Chi tiết nào không giải thích được bằng nó thì bỏ.
+
+# NGÔN NGỮ THỊ GIÁC
+- Màu: nền trắng lạnh phát sáng nhẹ, không đều như đèn bàn thật (#EEF2F1); mực đen ngả xanh (#14191A); đỏ bút sáp (#D6362B) chỉ dùng cho nét đánh dấu và hành động chính; cam viền phim (#E08A2E) chỉ dùng cho mã khung hình. Màu còn lại đến từ chính ảnh người dùng.
+- Chế độ tối là "phòng tối": nền nâu đen, ánh đèn đỏ an toàn. Thiết kế riêng, không đảo màu.
+- Chữ: 1 font sans có cá tính cho tiêu đề và giao diện, 1 font viết tay chỉ dùng cho ghi chú của người dùng. Cả hai phải hiển thị đúng dấu tiếng Việt; thử với "Những ngày mình yêu nhau ở Huế".
+- Bố cục: ảnh đặt tự do như xếp tay, lệch góc 0–3°, nhưng vẫn bám một lưới ẩn. Khoảng trống rộng.
+- Chất liệu: khung slide, lỗ phim, bóng đổ và độ xuyên sáng phải có logic ánh sáng thống nhất (sáng từ dưới lên).
+
+# KHOẢNH KHẮC ĐINH: KÍNH LÚP
+Con trỏ là một chiếc kính lúp soi phim. Khi rê qua ảnh, vùng trong kính hiện ảnh phân giải cao, có khúc xạ và quang sai nhẹ ở rìa (WebGL shader); ngoài kính ảnh hơi nhạt như phim chưa soi.
+- Mobile: nhấn giữ để gọi kính, kính nằm phía trên ngón tay để không bị che.
+- Click hoặc chạm: slide được nhấc khỏi bàn và phóng thành toàn màn hình bằng shared element transition, không cắt cảnh.
+Dồn công sức vào khoảnh khắc này. Các phần khác giữ tiết chế.
+
+# MÀN HÌNH VÀ LUỒNG
+1. Mở đầu: màn hình tối, đèn bàn chớp rồi sáng dần, ảnh hiện ra. Dưới 2,5 giây, bỏ qua được, lần sau vào chỉ còn bản ngắn.
+2. Bàn sáng (trang chính): canvas kéo và zoom được. Zoom xa thấy các năm, zoom gần thấy tháng rồi từng ảnh. Có chế độ danh sách theo thời gian cho người thích cuộn.
+3. Chi tiết kỷ niệm: ảnh hoặc video, ngày, nơi chốn, ghi chú của cả hai người đặt cạnh nhau. Lướt sang kỷ niệm kế tiếp bằng vuốt hoặc phím mũi tên.
+4. Dải phim video: rê ngang để tua từng khung hình, click để phát.
+5. Tráng phim (upload): xem mục riêng.
+6. Thư hẹn ngày: viết thư, ghi âm hoặc quay video, chọn ngày mở. Trước ngày đó chỉ thấy một cuộn phim niêm phong.
+7. Ngày này năm xưa: mỗi ngày gợi lại tối đa một kỷ niệm, có nút ẩn vĩnh viễn những ảnh không muốn thấy lại.
+8. Cài đặt: mời người ấy, quyền xem, tải toàn bộ dữ liệu, xóa.
+
+# UPLOAD ẢNH VÀ VIDEO
+- Kéo thả vào bất kỳ đâu trên bàn, dán từ clipboard, hoặc chọn từ thư viện điện thoại. Hỗ trợ nhiều tệp.
+- Định dạng: JPG, PNG, WebP, HEIC, MP4, MOV. Giới hạn: ảnh [25MB], video [500MB].
+- Tiến trình là quá trình tráng phim: ảnh hiện dần từ âm bản sang màu theo đúng % tải thật, luôn kèm con số %.
+- Đọc EXIF để tự điền ngày và nơi chốn, cho sửa, và gộp ảnh cùng dịp thành một cuộn. Xóa vị trí GPS khỏi ảnh khi chia sẻ ra ngoài.
+- Tải theo từng phần, mất mạng thì tự tiếp tục. Lỗi một tệp không ảnh hưởng tệp khác, có nút thử lại riêng.
+- Chỉ bắt buộc chọn tệp. Ghi chú có thể thêm sau.
+
+# NGUYÊN TẮC UX
+- Thêm được kỷ niệm đầu tiên trong dưới 30 giây.
+- Trạng thái trống là lời mời: một khung slide rỗng ghi "Tấm đầu tiên của hai đứa".
+- Thiết kế đủ trạng thái: trống, đang tải, lỗi, mất mạng, 1 ảnh, 5.000 ảnh, ảnh dọc, ngang, panorama, ảnh mờ.
+- Xóa thì hoàn tác được trong 10 giây, sau đó nằm trong thùng rác 30 ngày.
+- Mặc định riêng tư. Link chia sẻ có hạn dùng và thu hồi được.
+- Nút bấm nói đúng việc nó làm: "Thêm ảnh", "Niêm phong thư", không dùng "Gửi" hay "OK" chung chung.
+
+# CHUYỂN ĐỘNG VÀ ÂM THANH
+- Dùng spring, có quán tính và trọng lượng như nhựa phim đặt trên kính. Phản hồi tương tác dưới 100ms.
+- Mỗi chuyển động phải cho biết vật thể đến từ đâu hoặc đi về đâu.
+- Âm thanh tắt mặc định: tiếng slide chạm kính, tiếng công tắc đèn.
+- Với prefers-reduced-motion: thay bằng chuyển mờ ngắn, vẫn đủ chức năng.
+
+# KỸ THUẬT
+- Nuxt.js (App Router), TypeScript, Tailwind + CSS variables làm design token
+- Motion cho giao diện; OGL hoặc React Three Fiber cho kính lúp; View Transitions API khi trình duyệt hỗ trợ
+- Supabase (auth, database, RLS), lưu tệp trên R2 hoặc Supabase Storage, upload theo chuẩn tus
+- Ảnh: AVIF/WebP nhiều kích thước, có blurhash. Video: chuyển mã sang HLS, tạo poster và ảnh thumbnail để tua
+- Canvas chỉ render vật thể trong khung nhìn
+- Mục tiêu: LCP < 2,5s, INP < 200ms, CLS < 0,1, giữ 60fps trên điện thoại tầm trung. Máy yếu hoặc không có WebGL thì dùng kính lúp bằng CSS.
+- WCAG 2.2 AA: dùng được hoàn toàn bằng bàn phím, focus rõ, có alt text, canvas có danh sách tương đương cho trình đọc màn hình
+
+# KHÔNG ĐƯỢC DÙNG
+Tim bay, hoa hồng, nền hồng phấn, gradient tím hồng, glassmorphism, lưới card bo góc đều nhau, chữ script uốn lượn, emoji làm icon, hiệu ứng fade-up lặp lại ở mọi section, nhạc tự phát, scroll-jacking, câu sáo như "Mãi mãi bên nhau".
+
+# CÁCH LÀM VIỆC
+Làm theo từng bước, dừng lại chờ tôi duyệt sau mỗi bước:
+1. Tóm tắt ý tưởng, sitemap, user flow chính, các rủi ro UX
+2. Design token: màu, thang chữ, khoảng cách, bóng, thông số spring
+3. Wireframe desktop (1440) và mobile (390)
+4. Prototype chạy được của bàn sáng + kính lúp với ảnh mẫu
+5. Các màn còn lại và luồng upload thật
+6. Tự kiểm tra: hiệu năng, accessibility, mọi trạng thái. Liệt kê 5 điểm yếu nhất rồi sửa.
+
+Trước khi giao mỗi bước, tự hỏi: "Nếu bỏ tên cặp đôi đi, đây có còn là một thiết kế không thể nhầm với web khác không?" Nếu không, làm lại.
+
+
+thêm tiếp prompt:
+Web có hai không gian:
+- KHO PHIM: tủ lưu trữ chứa toàn bộ ảnh và video. Ưu tiên tốc độ, mật độ cao, dễ tìm. Hiệu ứng tối thiểu.
+- BÀN SÁNG: nơi bày một cuộn phim hoặc các ảnh được chọn, tối đa khoảng 60 tấm mỗi lần. Đây là nơi dành cho cảm xúc và kính lúp.
+Chuyển từ kho sang bàn: ngăn tủ kéo ra, các tấm phim được chọn trượt lên mặt bàn.
+
+2a. Bàn sáng (trang chính): mỗi lần mở web, bày sẵn một cuộn được gợi ý (ngày này năm xưa, chuyến đi gần nhất, hoặc cuộn đã ghim). Kéo và zoom được.
+2b. Kho phim: lưới ảnh dày, giữ đúng tỉ lệ từng ảnh, nhóm theo ngày. Có thanh thời gian dọc để nhảy tới bất kỳ tháng nào, chỉnh được mật độ lưới từ thưa đến rất dày.
+
+# KHO LƯU TRỮ
+Quy mô thiết kế: [5.000] ảnh, [500] video, tổng [~200GB], tăng dần qua nhiều năm.
+
+Sắp xếp
+- Tự động gom theo thời gian và nơi chốn thành "cuộn phim"; người dùng đổi tên, gộp, tách được.
+- Một tệp nằm được trong nhiều cuộn mà không nhân bản.
+- Đánh dấu yêu thích bằng nét khoanh bút sáp đỏ.
+
+Tìm và lọc
+- Lọc kết hợp: năm, nơi chốn, ảnh hay video, người tải lên, yêu thích, chưa có ghi chú.
+- Tìm theo tên cuộn, ghi chú, địa điểm. Gõ không dấu vẫn ra kết quả ("da lat" ra "Đà Lạt").
+- Giai đoạn sau: tìm theo nội dung ảnh ("biển", "bánh sinh nhật"). Chỉ bật khi cả hai người đồng ý.
+
+Thao tác hàng loạt
+- Chọn nhiều bằng kéo vùng, Shift + click, hoặc nhấn giữ rồi rê trên điện thoại.
+- Thêm vào cuộn, sửa ngày, sửa nơi chốn, tải về, xóa. Tất cả đều hoàn tác được.
+
+Nhập số lượng lớn
+- Nhận cả thư mục và file ZIP, gồm bản xuất từ Google Takeout (đọc cả ngày chụp trong file JSON đi kèm).
+- Tải hàng nghìn tệp theo hàng đợi: tạm dừng, tiếp tục, xem riêng danh sách lỗi. Mở lại web thì tiếp tục từ chỗ dở; nếu trình duyệt cần chọn lại tệp thì bỏ qua những tệp đã xong.
+- Tệp trùng hệt (theo mã hash) thì bỏ qua và báo lại. Ảnh gần giống nhau thì gợi ý chọn tấm đẹp nhất, không bao giờ tự xóa.
+
+An toàn dữ liệu
+- Luôn giữ nguyên bản gốc và metadata. Bản nén chỉ dùng để hiển thị.
+- Có bản sao lưu tách biệt với kho chính, kiểm tra tính toàn vẹn định kỳ.
+- Tải toàn bộ kho về theo thư mục năm/tháng, kèm ghi chú dạng JSON.
+- Hiện dung lượng đã dùng, tách theo ảnh và video, cảnh báo ở mức 80%.
+
+Hiệu năng
+- Lưới ảo hóa (virtualized), phân trang bằng cursor, index theo ngày chụp.
+- Lưới chỉ tải thumbnail (khoảng 20–40KB mỗi ảnh); ảnh gốc chỉ tải khi người dùng yêu cầu.
+- Có sẵn chiều rộng, chiều cao và blurhash trong database để lưới không bị giật khi cuộn.
+- Upload thẳng từ trình duyệt lên storage bằng signed URL. Tạo thumbnail và chuyển mã video chạy nền.
+- Nghiệm thu: cuộn mượt với 20.000 mục, nhảy tới một tháng bất kỳ dưới 1 giây.
+
+
+# ĐA THIẾT BỊ
+Một codebase, chạy tốt trên Safari iOS, Chrome Android, và Chrome, Safari, Edge, Firefox trên máy tính. Thiết kế riêng cho từng cách tương tác, không chỉ co giãn bố cục.
+
+Điện thoại (từ 360px)
+- Thanh điều hướng dưới, trong tầm ngón cái: Bàn sáng, Kho phim, Thêm, Thư.
+- Vùng chạm tối thiểu 44px, chừa safe area cho tai thỏ và thanh home.
+- Bàn sáng tối đa 20 tấm. Chụm để zoom, nhấn giữ để gọi kính lúp, vuốt để chuyển ảnh, kéo xuống để đóng.
+- Chặn menu nhấn giữ mặc định của trình duyệt trên ảnh để không xung đột với kính lúp.
+- Không chức năng nào chỉ dùng được bằng hover.
+
+Máy tính (từ 1024px)
+- Phím tắt: mũi tên để chuyển ảnh, Space để phát, / để tìm, Esc để đóng.
+- Kéo thả thư mục, chọn vùng bằng chuột, bảng chi tiết nằm bên cạnh ảnh.
+
+Tablet: dùng bố cục máy tính khi nằm ngang, điện thoại khi dựng dọc, luôn hỗ trợ cảm ứng.
+
+PWA
+- Cài được lên màn hình chính, có icon và màn hình khởi động riêng.
+- Xem offline các kỷ niệm mở gần đây.
+- Android: nhận ảnh từ nút Chia sẻ của điện thoại (Web Share Target). iOS không hỗ trợ thì dùng nút "Thêm ảnh".
+- Khi đang tải trên điện thoại: nhắc giữ màn hình mở, dùng Wake Lock nếu có, bị ngắt thì tiếp tục khi quay lại.
+
+Mạng và máy yếu
+- Video tự chọn chất lượng theo tốc độ mạng, không tự phát khi dùng 4G hoặc bật tiết kiệm dữ liệu.
+- Máy yếu tự chuyển sang kính lúp CSS và giảm bóng đổ.
+
+Nghiệm thu: thử trên máy thật, ít nhất một iPhone và một Android tầm trung, không chỉ giả lập trong DevTools.

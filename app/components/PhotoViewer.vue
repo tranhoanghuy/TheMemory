@@ -1,0 +1,249 @@
+<script setup lang="ts">
+import { animate, motionValue } from 'motion-v'
+
+export interface Origin { cx: number, cy: number, w: number, h: number, tilt: number, mount: number }
+const props = defineProps<{ items: Slide[], names: string[], me?: 0 | 1, origin: (id: string) => Origin | null }>()
+const emit = defineEmits<{ lifted: [id: string | null], closed: [id: string], note: [m: Slide], edit: [m: Slide] }>()
+
+const dialog = useTemplateRef<HTMLDialogElement>('dialog')
+const stage = useTemplateRef<HTMLElement>('stage')
+const strip = useTemplateRef<HTMLElement>('strip')
+const index = ref(-1)
+const loaded = reactive(new Set<string>())
+const box = reactive({ cx: 0, cy: 0, w: 0, h: 0, vw: 0 })
+const item = computed(() => props.items[index.value])
+const around = computed(() => [index.value - 1, index.value, index.value + 1].filter(i => i >= 0 && i < props.items.length))
+
+/* p: 0 là nằm trên bàn, 1 là phóng hết cỡ. Một spring duy nhất nên bấm đóng giữa chừng vẫn quay về mượt. */
+const p = motionValue(0), ox = motionValue(0), oy = motionValue(0)
+let from: Origin | null = null
+let reduced = false, closing = false
+let lift = parseSpring('')
+
+const fitted = (m: Slide) => { const k = Math.min(box.w / m.w, box.h / m.h); return { w: m.w * k, h: m.h * k } }
+
+function measure() {
+  const r = stage.value!.getBoundingClientRect()
+  Object.assign(box, { cx: r.left + r.width / 2, cy: r.top + r.height / 2, w: r.width, h: r.height, vw: innerWidth })
+}
+function paint() {
+  const d = dialog.value, m = item.value
+  if (!d || !m) return
+  const t = p.get(), x = ox.get(), y = oy.get()
+  d.style.setProperty('--p', String(clamp(t, 0, 1)))
+  for (const el of d.querySelectorAll<HTMLElement>('.photo')) {
+    const i = Number(el.dataset.i)
+    if (i !== index.value) {
+      el.style.transform = `translate(${box.cx + (i - index.value) * box.vw + x}px,${box.cy}px) translate(-50%,-50%)`
+      el.style.opacity = x === 0 && !closing ? '0' : String(clamp(t, 0, 1))
+      continue
+    }
+    const f = from, w = fitted(m).w
+    const s = f ? lerp(f.w / w, 1, t) : 1
+    const cx = f ? lerp(f.cx, box.cx, t) : box.cx, cy = f ? lerp(f.cy, box.cy, t) : box.cy
+    el.style.transform = `translate(${cx + x}px,${cy + y}px) translate(-50%,-50%) rotate(${f ? f.tilt * (1 - t) : 0}deg) scale(${s})`
+    el.style.opacity = f ? '1' : String(clamp(t, 0, 1))
+  }
+}
+const stops = [p, ox, oy].map(v => v.on('change', paint))
+const spring = (v: typeof p, to: number, done?: () => void, velocity?: number) =>
+  animate(v, to, reduced ? { duration: 0.14, ease: 'linear', onComplete: done } : { type: 'spring', ...lift, ...(velocity === undefined ? {} : { velocity }), onComplete: done })
+
+async function open(id: string) {
+  reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+  lift = parseSpring(getComputedStyle(document.documentElement).getPropertyValue('--spring-lift'))
+  closing = false
+  index.value = props.items.findIndex(m => m.id === id)
+  await nextTick()
+  if (!dialog.value!.open) dialog.value!.showModal()
+  measure()
+  from = reduced ? null : props.origin(id)
+  p.jump(0); ox.jump(0); oy.jump(0)
+  await nextTick()
+  paint()
+  emit('lifted', id)
+  spring(p, 1)
+  center(false)
+}
+function close(velocity?: number) {
+  const m = item.value
+  if (!m || closing) return
+  closing = true
+  if (!reduced) {
+    // Gộp độ lệch do ngón tay kéo vào điểm xuất phát, để tấm phim bay thẳng về chỗ cũ
+    from = props.origin(m.id)
+    if (!from) spring(oy, 0)
+    spring(ox, 0); spring(oy, 0)
+  }
+  spring(p, 0, () => {
+    dialog.value?.close()
+    emit('lifted', null); emit('closed', m.id)
+    index.value = -1; closing = false
+  }, velocity)
+}
+function go(step: number, velocity?: number) {
+  const n = index.value + step
+  if (closing || n < 0 || n >= props.items.length) { spring(ox, 0, undefined, velocity); return }
+  show(n, velocity)
+}
+async function show(n: number, velocity?: number) {
+  if (closing || n === index.value) return
+  const step = n > index.value ? 1 : -1
+  p.jump(1)
+  index.value = n
+  from = null // chỗ cũ trên bàn chỉ cần tính lại khi đóng
+  emit('lifted', props.items[n]!.id)
+  await nextTick()
+  if (reduced) { ox.jump(0); paint() }
+  else { ox.jump(ox.get() + step * box.vw); spring(ox, 0, undefined, velocity) }
+  center(true)
+}
+function center(smooth: boolean) {
+  const s = strip.value, el = s?.children[index.value] as HTMLElement | undefined
+  if (s && el) s.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - s.clientWidth / 2, behavior: smooth && !reduced ? 'smooth' : 'instant' })
+}
+
+/* Vuốt ngang để đổi tấm, kéo xuống để đặt lại bàn */
+let start: { x: number, y: number, t: number, axis: '' | 'x' | 'y' } | null = null
+let prev = { x: 0, y: 0, t: 0, vx: 0, vy: 0 }
+function down(e: PointerEvent) {
+  if (e.button !== 0 || closing || start) return
+  stage.value!.setPointerCapture(e.pointerId)
+  start = { x: e.clientX - ox.get(), y: e.clientY, t: e.timeStamp, axis: '' }
+  prev = { x: e.clientX, y: e.clientY, t: e.timeStamp, vx: 0, vy: 0 }
+}
+function move(e: PointerEvent) {
+  if (!start) return
+  const dx = e.clientX - start.x, dy = e.clientY - start.y, dt = Math.max(1, e.timeStamp - prev.t)
+  if (!start.axis) {
+    if (Math.hypot(dx, dy) < 7) return
+    start.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+  }
+  prev = { x: e.clientX, y: e.clientY, t: e.timeStamp, vx: (e.clientX - prev.x) / dt * 1000, vy: (e.clientY - prev.y) / dt * 1000 }
+  if (start.axis === 'x') {
+    const edge = (dx > 0 && index.value === 0) || (dx < 0 && index.value === props.items.length - 1)
+    ox.set(edge ? dx * 0.3 : dx)
+  }
+  else { oy.set(dy > 0 ? dy : dy * 0.25) }
+}
+function up(e: PointerEvent) {
+  const s = start
+  start = null
+  if (!s?.axis) return
+  const stale = e.timeStamp - prev.t > 80, vx = stale ? 0 : prev.vx, vy = stale ? 0 : prev.vy
+  if (e.type === 'pointercancel') { spring(ox, 0); spring(oy, 0); return }
+  if (s.axis === 'x') {
+    const far = ox.get() + vx * 0.15
+    if (far < -box.vw * 0.22) go(1, vx)
+    else if (far > box.vw * 0.22) go(-1, vx)
+    else spring(ox, 0, undefined, vx)
+  }
+  else if (oy.get() + vy * 0.15 > 130) close()
+  else spring(oy, 0, undefined, vy)
+}
+function key(e: KeyboardEvent) {
+  if (e.key === 'ArrowRight') go(1)
+  else if (e.key === 'ArrowLeft') go(-1)
+  else return
+  e.preventDefault()
+}
+function resize() { if (index.value >= 0) { measure(); void nextTick(paint) } }
+onMounted(() => addEventListener('resize', resize))
+onBeforeUnmount(() => { removeEventListener('resize', resize); stops.forEach(s => s()) })
+watch(() => props.items, () => { if (index.value >= 0) void nextTick(paint) })
+defineExpose({ open, close: () => close() })
+</script>
+
+<template>
+  <dialog ref="dialog" class="viewer" :aria-label="item && altOf(item)" @cancel.prevent="close()" @keydown="key">
+    <div class="glass" />
+    <template v-if="item">
+      <div class="bar fade">
+        <button type="button" class="btn" @click="close()">Đặt lại bàn</button>
+        <span class="count" aria-live="polite">Tấm {{ index + 1 }} trên {{ items.length }}</span>
+        <div class="step">
+          <button type="button" class="btn" :disabled="index === 0" @click="go(-1)">Tấm trước</button>
+          <button type="button" class="btn" :disabled="index === items.length - 1" @click="go(1)">Tấm sau</button>
+        </div>
+      </div>
+      <div ref="stage" class="stage" @pointerdown="down" @pointermove="move" @pointerup="up" @pointercancel="up" />
+      <figure v-for="i in around" :key="items[i]!.id" class="photo" :data-i="i" :style="{ width: `${fitted(items[i]!).w}px`, height: `${fitted(items[i]!).h}px`, backgroundImage: `url(${items[i]!.blur})` }">
+        <span v-if="i === index" class="mount" :style="{ width: `${fitted(item).w * 50 / windowOf(item.w, item.h).w}px`, aspectRatio: 1 }" />
+        <img :src="items[i]!.sm" alt="" crossorigin="anonymous" draggable="false">
+        <img :src="items[i]!.hi" :alt="i === index ? altOf(items[i]!) : ''" crossorigin="anonymous" draggable="false" decoding="async" class="hi" :class="{ in: loaded.has(items[i]!.id) }" @load="loaded.add(items[i]!.id)">
+        <img v-if="i === index" :src="items[i]!.sm" alt="" crossorigin="anonymous" class="pale" draggable="false">
+      </figure>
+      <section v-for="who in ([0, 1] as const)" :key="who" class="note fade" :class="who ? 'right' : 'left'">
+        <template v-if="item.notes.some(n => n.by === who)">
+          <h3>{{ names[who] }}</h3>
+          <p>{{ item.notes.find(n => n.by === who)!.text }}</p>
+        </template>
+        <button v-if="who === me" type="button" class="btn write" @click="emit('note', item)">{{ item.notes.some(n => n.by === who) ? 'Sửa ghi chú' : 'Viết ghi chú' }}</button>
+      </section>
+      <div class="info fade">
+        <h2>{{ longDate(item.date) }}</h2>
+        <p class="where">{{ item.place ?? 'Chưa rõ nơi chụp' }}<template v-if="!item.notes.length">. Chưa ai viết gì cho tấm này.</template></p>
+        <button v-if="me !== undefined" type="button" class="btn fix" @click="emit('edit', item)">Sửa ngày, nơi chụp</button>
+        <p v-if="item.credit" class="credit">Ảnh mẫu: <a :href="item.credit.url" target="_blank" rel="noreferrer">{{ item.credit.author }}, Unsplash</a></p>
+      </div>
+      <div class="film film-scale fade">
+        <div ref="strip" class="frames">
+          <button v-for="(m, i) in items" :key="m.id" type="button" :aria-label="`Tấm ${i + 1}: ${altOf(m)}`" :aria-current="i === index" @click="show(i)">
+            <img :src="m.sm" alt="" crossorigin="anonymous" loading="lazy" draggable="false">
+          </button>
+        </div>
+      </div>
+    </template>
+  </dialog>
+</template>
+
+<style scoped>
+.viewer { position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; border: 0; padding: 0; margin: 0; background: none; color: var(--ink); overflow: clip; overscroll-behavior: contain; --film-h: calc(35 * 3px); }
+.viewer::backdrop { background: none; }
+.viewer[open] { display: grid; grid-template: 76px minmax(0, 1fr) 128px var(--film-h) / 248px minmax(0, 1fr) 248px; column-gap: 28px; padding: 0 48px 20px; }
+.glass { position: fixed; inset: 0; background: var(--table-light), var(--glass); opacity: var(--p, 0); }
+.fade { opacity: clamp(0, (var(--p, 0) - .7) * 3.4, 1); position: relative; z-index: 2; }
+.bar { grid-area: 1 / 1 / 2 / 4; display: flex; align-items: center; gap: 20px; }
+.count { font: var(--text-small); color: var(--ink-soft); margin-left: auto; }
+.step { display: flex; gap: 8px; }
+.stage { grid-area: 2 / 2; touch-action: none; z-index: 1; cursor: grab; }
+.stage:active { cursor: grabbing; }
+.photo { position: fixed; left: 0; top: 0; margin: 0; background-size: cover; will-change: transform; box-shadow: var(--lift-2); }
+.photo img { position: absolute; inset: 0; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hi { opacity: 0; transition: opacity var(--fade) linear; } .hi.in { opacity: 1; }
+/* Lúc còn trên bàn ảnh nhạt như phim chưa soi, càng nhấc lên càng đủ màu */
+.pale { filter: var(--film-rest); opacity: calc(1 - var(--p, 0)); }
+.mount { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); background: var(--mount); border-radius: 3%; opacity: clamp(0, 1 - var(--p, 0) * 2.2, 1); box-shadow: var(--lift-1); }
+.note { align-self: center; pointer-events: none; } .note .btn { pointer-events: auto; }
+.write { margin-top: 12px; }
+.note.left { grid-area: 2 / 1; } .note.right { grid-area: 2 / 3; }
+.note h3 { font: var(--text-label); margin-bottom: 10px; }
+.note p { font: var(--text-note); overflow-wrap: anywhere; }
+.info { grid-area: 3 / 2; padding-top: 18px; }
+  .info { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; align-content: start; }
+.info > * { grid-column: 1; } .fix { grid-area: 1 / 2 / 3 / 3 !important; align-self: center; }
+.info p { color: var(--ink-soft); }
+.credit { font: var(--text-small); } .credit a { text-decoration: underline; text-underline-offset: 3px; }
+.film { grid-area: 4 / 1 / 5 / 4; margin: 0 -48px; --mm: 3px; background: var(--film); height: var(--film-h); }
+.film::before, .film::after { content: ""; position: absolute; left: 0; right: 0; height: var(--perf-h); background: repeating-linear-gradient(90deg, transparent 0 calc(1.4 * var(--mm)), var(--perf-light) 0 calc(1.4 * var(--mm) + var(--perf-w)), transparent 0 var(--perf-pitch)); }
+.film::before { top: calc(2 * var(--mm)); } .film::after { bottom: calc(2 * var(--mm)); }
+.frames { position: relative; display: flex; gap: calc(2 * var(--mm)); height: 100%; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 0 calc(50% - 18 * var(--mm)); }
+.frames button { flex: none; width: var(--frame-long); height: var(--frame-short); padding: 0; border: 0; background: none; cursor: pointer; opacity: .55; }
+.frames img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-frame); }
+.frames button:hover { opacity: .85; }
+.frames [aria-current="true"] { opacity: 1; outline: 3px solid var(--wax); outline-offset: -1px; border-radius: 6px 3px 7px 4px; }
+.frames button:focus-visible { opacity: 1; box-shadow: 0 0 0 2px var(--film), 0 0 0 5px #fff; }
+
+@media (max-width: 1023px) {
+  .viewer[open] { grid-template: calc(64px + env(safe-area-inset-top)) minmax(0, 52fr) auto auto auto / 1fr; padding: 0 0 calc(16px + env(safe-area-inset-bottom)); align-content: start; }
+  .viewer[open] { grid-template-rows: calc(64px + env(safe-area-inset-top)) minmax(180px, 1fr) auto auto auto; }
+  .bar { grid-area: 1 / 1; padding: env(safe-area-inset-top) 12px 0; gap: 8px; }
+  .count { display: none; } .step { margin-left: auto; }
+  .stage { grid-area: 2 / 1; }
+  .info { grid-area: 3 / 1; padding: 14px 16px 0; }
+  .note { padding: 14px 16px 0; align-self: start; } .note:empty { display: none; }
+  .note h3 { margin-bottom: 2px; } .note p { font-size: 1.1875rem; line-height: 1.4; }
+  .note.left { grid-area: 4 / 1; margin-right: 56px; } .note.right { grid-area: 5 / 1; margin-left: 56px; }
+  .film { display: none; }
+}
+</style>

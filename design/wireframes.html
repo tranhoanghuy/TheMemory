@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bước 3: Wireframe</title>
+<link rel="stylesheet" href="fonts/fonts.css"><link rel="stylesheet" href="tokens.css">
+<script>if(new URLSearchParams(location.search).get('theme')==='dark')document.documentElement.dataset.theme='dark'</script>
+<style>
+*{box-sizing:border-box;margin:0}
+body{background:var(--glass-dim);color:var(--ink);font:var(--text-body);padding:var(--s-5) var(--gutter) var(--s-7)}
+h1,h2{font:var(--text-title);font-stretch:var(--wdth-title)}
+header p,.notes{max-width:75ch}header p{margin:var(--s-3) 0 var(--s-4)}
+nav.idx{display:flex;flex-wrap:wrap;gap:0 var(--s-4)}nav.idx a{color:var(--ink);min-height:var(--touch);display:inline-flex;align-items:center;font:var(--text-label)}
+a:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+section{margin-top:var(--s-7);scroll-margin-top:var(--s-4)}section h2{margin-bottom:var(--s-4)}
+.row{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}
+.fit{overflow:hidden;box-shadow:0 0 0 1px var(--rule-control)}
+.f{position:relative;overflow:hidden;transform-origin:0 0;background:var(--table-light),var(--glass)}
+.f.d{width:1440px;height:900px;--pad:48px;--t:600 34px/1.22 var(--font-ui);--loupe-size:232px}
+.f.m{width:390px;height:844px;--pad:16px;--t:600 26px/1.22 var(--font-ui);--loupe-size:168px}
+.notes{padding-left:1.4em;margin-top:var(--s-4)}.notes li{margin-bottom:var(--s-2)}
+
+/* bên trong khung */
+.a{position:absolute}.t{font:var(--t);font-stretch:var(--wdth-title);letter-spacing:-.01em}
+.l{font:var(--text-label)}.s{font:var(--text-small)}.k{color:var(--ink-soft)}.n{font:var(--text-note)}
+.r{display:flex;gap:20px;align-items:center}.c{display:flex;flex-direction:column;gap:12px}
+.b{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--rule-control);border-radius:var(--radius-control);font:var(--text-label);white-space:nowrap;background:var(--glass)}
+.b.w{background:var(--wax);border-color:var(--wax);color:var(--on-wax)}.b.p{border-color:transparent;background:none;padding:0 6px}
+.on{position:relative}.on::after{content:"";position:absolute;left:-3px;right:-3px;bottom:7px;height:4px;border-radius:4px 2px 5px 2px;background:var(--wax);transform:rotate(-1.2deg)}
+.top{left:var(--pad);right:var(--pad);top:16px;justify-content:space-between;z-index:3}
+.bn{left:0;right:0;bottom:0;height:90px;padding:0 8px 34px;display:grid;grid-template-columns:repeat(4,1fr);align-items:center;justify-items:center;background:var(--glass);border-top:1px solid var(--rule);z-index:3}
+.bn .b{min-width:80px;padding:0 8px}
+.mt{position:absolute;width:var(--mount-size);height:var(--mount-size);background:var(--mount);border:1px solid var(--mount-edge);border-radius:var(--radius-mount);box-shadow:var(--lift-0);display:grid;place-items:center}
+.mt>svg,.mt>.v{width:var(--frame-long);height:var(--frame-short);border-radius:var(--radius-frame)}.mt.po>svg{width:var(--frame-short);height:var(--frame-long)}
+.mt.e{background:none;border:1.5px dashed var(--rule-control);box-shadow:none}.mt.e .v{border:1.5px dashed var(--rule-control)}
+svg.ph{display:block}
+.lp{position:absolute;width:var(--loupe-size);height:var(--loupe-size);border-radius:50%;border:7px solid var(--film);overflow:hidden;box-shadow:var(--lift-2);z-index:2}.lp svg{width:240%;height:240%;margin:-60% 0 0 -70%}
+.dot{position:absolute;width:46px;height:46px;border-radius:50%;border:2px dashed var(--ink);z-index:2}
+.num{position:absolute;z-index:5;width:30px;height:30px;display:grid;place-items:center;font:700 17px/1 var(--font-ui);color:var(--wax);background:var(--glass);border:3px solid var(--wax);border-radius:52% 47% 55% 44%}
+.st{background:var(--film);position:absolute;height:var(--strip-height);display:flex;align-items:center;gap:calc(2*var(--mm));overflow:hidden}
+.st::before,.st::after{content:"";position:absolute;left:0;right:0;height:var(--perf-h);background:repeating-linear-gradient(90deg,transparent 0 calc(1.4*var(--mm)),var(--perf-light) 0 calc(1.4*var(--mm) + var(--perf-w)),transparent 0 var(--perf-pitch))}.st::before{top:calc(2*var(--mm))}.st::after{bottom:calc(2*var(--mm))}
+.st>*{flex:none;width:var(--frame-long);height:var(--frame-short);position:relative}
+.cd{font:var(--text-code);font-stretch:var(--wdth-title);letter-spacing:.06em;color:var(--film-code);background:var(--film);padding:5px 8px;display:inline-block}
+.in{border:1px solid var(--rule-control);border-radius:var(--radius-control);min-height:44px;padding:0 14px;display:flex;align-items:center;font:var(--text-label);font-weight:400;background:var(--glass)}
+.hr{border-top:1px solid var(--rule)}
+.can{position:relative;width:92px;height:112px;background:var(--film);border-radius:5px;color:var(--film-code);font:var(--text-code);display:grid;place-items:center;text-align:center;flex:none}
+.can::before{content:"";position:absolute;top:-9px;left:32px;width:28px;height:9px;background:var(--film);border-radius:3px 3px 0 0}
+.can::after{content:"";position:absolute;left:-4px;right:-4px;top:22px;height:7px;background:var(--wax);border-radius:4px 2px 5px 3px;transform:rotate(-3deg)}
+.sel{outline:4px solid var(--wax);outline-offset:-4px;border-radius:9px 5px 11px 6px}
+</style>
+</head>
+<body>
+<header><h1>Wireframe</h1>
+<p>Mỗi màn có bản máy tính 1440 × 900 và điện thoại 390 × 844. Ảnh để xám để chỉ xét bố cục. Số khoanh bút sáp ứng với ghi chú bên dưới từng màn.</p>
+<nav class="idx" aria-label="Các màn hình"></nav></header>
+<main></main>
+<script>
+/* ---------- mảnh ghép ---------- */
+const G=['#8d9493','#a3aaa8','#777f7e','#b3b9b7','#949b99'];
+function ph(i,x='',w=360,h=240){const a=G[i%5],b=G[(i+2)%5],y=h*(.45+(i*37%30)/100),p=w*((i*53%70+15)/100);
+ return`<svg class="ph" style="${x}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid slice"><rect width="${w}" height="${h}" fill="${a}"/><circle cx="${w-p}" cy="${y*.55}" r="${h*.08}" fill="#e2e6e4"/><path d="M0 ${y}L${p} ${y*.62}L${w} ${y*1.05}V${h}H0z" fill="${b}"/><path d="M0 ${y*1.25}L${w} ${y*1.1}V${h}H0z" fill="#59615f"/></svg>`}
+const mt=(i,x,y,mm=4,r=0,po=0)=>`<div class="mt film-scale ${po?'po':''}" style="--mm:${mm}px;left:${x}px;top:${y}px;transform:rotate(${r}deg)">${po?ph(i,'',240,360):ph(i)}</div>`;
+const num=(n,x,y)=>`<div class="num" style="left:${x}px;top:${y}px">${n}</div>`;
+const at=(x,y,h,s='',c='')=>`<div class="a ${c}" style="left:${x}px;top:${y}px;${s}">${h}</div>`;
+const b=(t,c='')=>`<span class="b ${c}">${t}</span>`;
+const top_=(o,extra='')=>`<div class="a r top"><div class="r" style="gap:28px"><span class="l" style="font-weight:700;margin-right:12px">[Tên web]</span>${['Bàn sáng','Kho phim','Thư'].map(t=>`<span class="b p ${t===o?'on':''}">${t}</span>`).join('')}</div><div class="r">${extra}<span class="b p">Cài đặt</span>${b('Thêm ảnh','w')}</div></div>`;
+const bn=o=>`<div class="a bn">${['Bàn sáng','Kho phim','Thêm ảnh','Thư'].map(t=>b(t,t==='Thêm ảnh'?'w':'p'+(t===o?' on':''))).join('')}</div>`;
+const strip=(x,y,w,mm,ids,sty=()=>'')=>`<div class="st film-scale" style="--mm:${mm}px;left:${x}px;top:${y}px;width:${w}px">${ids.map((i,k)=>`<div>${ph(i,'width:100%;height:100%;'+sty(k))}</div>`).join('')}</div>`;
+/* lưới canh đều: giữ tỉ lệ từng ảnh */
+function grid(x,y,w,H,rows,seed,sel=[]){const R=[1.5,.67,1.5,1.33,.75,1.78,1.5,.67,1,1.5,2.6,.75];let h='',k=seed,n=0;
+ for(let j=0;j<rows;j++){let row=[],s=0;while(s*H<w){const q=R[k++%12];row.push(q);s+=q}const g=4,rh=(w-g*(row.length-1))/s;let cx=x;
+  row.forEach(q=>{h+=`<div class="a ${sel.includes(n)?'sel':''}" style="left:${cx}px;top:${y}px;width:${q*rh}px;height:${rh}px">${ph(n+seed,'width:100%;height:100%',q*240,240)}</div>`;cx+=q*rh+g;n++});y+=rh+g}
+ return{h,y}}
+
+/* ---------- màn hình ---------- */
+const S=[];const add=(id,t,d,m,notes)=>S.push({id,t,d,m,notes});
+
+add('mo-dau','Mở đầu',
+ `<div class="a" style="inset:0;background:#0d0f0f"></div>`+[0,1,2].map(i=>at(48+i*456,250,`<div style="width:432px;height:270px;position:relative;overflow:hidden;background:${['#0d0f0f','radial-gradient(circle at 30% 30%,#aab3b1,#39403f 70%)','var(--table-light),var(--glass)'][i]};border:1px solid #59615f">${i?[0,1,2,3,4].map(k=>`<div style="opacity:${i===1?.3:1}">${mt(k,30+k*78,k%2?130:50,1.5,k-2)}</div>`).join(''):''}</div><div class="s" style="color:#dfe5e3;margin-top:14px">${['0 giây: phòng tối, công tắc bật','0,4 giây: đèn chớp tối đa 2 lần','1,6 đến 2,2 giây: phim hiện ra, dùng được'][i]}</div>`)).join('')+at(0,828,b('Bỏ qua'),'left:auto;right:48px')+num(1,1270,835)+num(2,30,235),
+ `<div class="a" style="inset:0;background:radial-gradient(circle at 35% 35%,#aab3b1,#262b2a 75%)"></div><div style="opacity:.3">${mt(1,30,190,3,-2)}${mt(2,205,270,3,1.5)}${mt(3,60,400,3,1)}${mt(4,220,480,3,-1,1)}</div>`+at(16,740,`<span class="b" style="width:358px">Bỏ qua</span>`),
+ ['Chạm hoặc nhấn phím bất kỳ cũng bỏ qua được. Từ lần thứ hai chỉ còn một nhịp sáng khoảng 0,5 giây.','Bàn sáng thật đã nằm sẵn bên dưới lớp tối, nên phần mở đầu không làm trang tải chậm hơn.']);
+
+const P=[[430,120,-1.5],[668,96,.8,1],[1120,130,2.1],[110,330,1.2],[350,372,-2.4,1],[610,352,.6],[872,300,-1],[1150,392,1.6,1],[210,600,-.8],[468,622,1.9],[760,590,-1.7,1],[1010,622,.9]];
+add('ban-sang','Bàn sáng (trang chính)',
+ top_('Bàn sáng')+at(48,104,`<div class="t">Huế, tháng Ba</div><div class="s k" style="margin-top:8px">Ngày này năm xưa, 24 tấm</div>`,'width:340px')+P.map((p,i)=>mt(i,p[0],p[1],4,p[2],p[3])).join('')
+ +`<div class="lp" style="left:858px;top:262px">${ph(6)}</div>`+at(48,836,b('Đổi cuộn')+b('Xếp phim')+b('Xem danh sách'),'gap:10px','r')+at(0,836,b('−')+`<span class="l">100%</span>`+b('+')+b('Vừa bàn'),'left:auto;right:48px;gap:10px','r')+num(1,1080,262)+num(2,340,112)+num(3,10,843)+num(4,1068,843),
+ at(16,58,`<div class="t">Huế, tháng Ba</div><div class="s k">Ngày này năm xưa, 20 tấm</div>`)+at(0,54,b('Cài đặt','p'),'left:auto;right:12px')
+ +mt(0,14,140,3.3,-1.5)+mt(1,206,164,3.3,1.2,1)+mt(2,26,330,3.3,1.8)+mt(3,212,352,3.3,-1)+mt(4,8,520,3.3,-.6,1)+mt(5,198,540,3.3,2)
+ +`<div class="lp" style="left:44px;top:196px">${ph(2)}</div><div class="dot" style="left:106px;top:414px"></div>`+at(16,698,b('Đổi cuộn')+b('Xem danh sách'),'gap:8px;z-index:3','r')+bn('Bàn sáng')+num(1,206,214)+num(2,222,62),
+ ['Con trỏ là kính lúp. Trên điện thoại, nhấn giữ thì kính hiện phía trên ngón tay (vòng nét đứt).','Tên cuộn kèm lý do được bày hôm nay. Nhấn vào để ghim cuộn hoặc chọn "Đừng gợi lại".','Mặc định kéo là di chuyển mặt bàn. Chỉ khi bật "Xếp phim" thì kéo mới dời từng tấm.','Zoom chỉ trong cuộn này. Muốn đi theo năm và tháng thì sang Kho phim.']);
+
+add('ban-trong','Bàn sáng khi chưa có ảnh',
+ top_('Bàn sáng')+`<div class="mt e film-scale" style="--mm:7.2px;left:540px;top:190px;transform:rotate(-1.4deg)"><div class="v"></div></div>`+at(420,600,`<div class="t">Tấm đầu tiên của hai đứa</div><div class="k" style="margin:10px 0 22px">Kéo ảnh vào bất kỳ đâu trên bàn, dán, hoặc chọn từ máy.</div>${b('Thêm ảnh','w')}`,'width:600px;text-align:center')+num(1,912,190),
+ `<div class="mt e film-scale" style="--mm:5.2px;left:65px;top:170px;transform:rotate(-1.4deg)"><div class="v"></div></div>`+at(16,470,`<div class="t">Tấm đầu tiên của hai đứa</div><div class="k" style="margin:10px 0 20px">Một tấm là đủ. Ghi chú để sau cũng được.</div>${b('Thêm ảnh','w')}`,'width:358px;text-align:center')+bn('Bàn sáng')+num(1,330,160),
+ ['Cả khung slide rỗng là vùng bấm được. Ảnh đầu tiên sẽ tráng ngay trong khung này.']);
+
+const noteA='Mưa từ sáng. Mình đòi đi thuyền bằng được, ướt hết cả giày.',noteB='Ướt giày là do ai không chịu mặc áo mưa. Nhưng mà vui.';
+add('chi-tiet','Chi tiết kỷ niệm',
+ at(48,16,b('Đặt lại bàn'))+at(0,16,b('Khoanh yêu thích')+b('Tải ảnh gốc')+b('Thêm nữa'),'left:auto;right:48px;gap:10px','r')
+ +at(300,92,ph(7,'width:840px;height:560px;box-shadow:var(--lift-2)'))+at(48,250,`<div class="l" style="margin-bottom:14px">[Tên A]</div><div class="n">${noteA}</div>`,'width:220px')+at(1172,250,`<div class="l" style="margin-bottom:14px">[Tên B]</div><div class="n">${noteB}</div>`,'width:220px')
+ +at(300,680,`<div><div class="t">14 tháng 3, 2024</div><div class="k">Sông Hương, Huế. Cuộn Huế, tháng Ba</div></div>${b('Sửa ngày và nơi chốn')}`,'width:840px;justify-content:space-between','r')
+ +strip(0,790,1440,3.1,[3,4,5,6,7,8,9,10,11,12,13,14],k=>k===4?'outline:4px solid var(--wax)':'opacity:.55')+num(1,48,200)+num(2,1152,85)+num(3,560,775),
+ at(12,54,b('Đặt lại bàn'))+at(0,54,b('Thêm nữa'),'left:auto;right:12px')+at(0,112,ph(7,'width:390px;height:260px'))+at(16,390,`<div class="t">14 tháng 3, 2024</div><div class="s k">Sông Hương, Huế. Cuộn Huế, tháng Ba</div>`)
+ +at(16,474,`<div class="l">[Tên A]</div><div class="n" style="font-size:19px;margin-top:4px">${noteA}</div>`,'width:290px')+at(84,612,`<div class="l">[Tên B]</div><div class="n" style="font-size:19px;margin-top:4px">${noteB}</div>`,'width:290px')+at(16,756,b('Khoanh yêu thích')+b('Viết ghi chú'),'gap:8px','r')+num(1,340,480)+num(2,345,355),
+ ['Hai ghi chú nằm hai bên tấm ảnh, như hai người ngồi hai phía bàn. Trên điện thoại chúng so le trái và phải.','Slide phóng lên từ đúng chỗ của nó trên bàn. Đóng thì nó về lại chỗ cũ. Kéo xuống, Esc hoặc nút "Đặt lại bàn" đều được.','Cả cuộn chạy dưới đáy để biết đang ở đâu. Chuyển ảnh bằng mũi tên, vuốt hoặc chọn thẳng.']);
+
+add('video','Dải phim video',
+ at(48,16,b('Đặt lại bàn'))+at(320,84,ph(9,'width:800px;height:450px;box-shadow:var(--lift-2)'))+at(320,556,`<div><div class="t">Chợ Đông Ba, buổi sáng</div><div class="k">15 tháng 3, 2024</div></div><div class="r">${b('Phát','w')}<span class="l">0:12 / 0:47</span></div>`,'width:800px;justify-content:space-between','r')
+ +strip(-60,664,1560,5.4,[1,9,9,9,9,9,2,2])+`<div class="a" style="left:718px;top:644px;width:5px;height:230px;background:var(--wax);transform:rotate(.6deg);border-radius:4px"></div>`+num(1,740,632)+num(2,1140,566),
+ at(12,54,b('Đặt lại bàn'))+at(0,130,ph(9,'width:390px;height:220px'))+at(16,372,`<div class="t">Chợ Đông Ba</div><div class="s k">15 tháng 3, 2024</div>`)+at(16,456,b('Phát','w')+`<span class="l">0:12 / 0:47</span>`,'','r')+strip(-50,548,490,4.6,[9,9,9,2])+`<div class="a" style="left:193px;top:530px;width:5px;height:198px;background:var(--wax);transform:rotate(.6deg);border-radius:4px"></div>`+num(1,212,512)+num(2,210,463),
+ ['Vạch bút sáp đứng yên, dải phim trượt bên dưới. Rê ngang để tua từng khung. Trên bàn phím, mũi tên đi từng khung.','Nhấn "Phát" hoặc Space. Không tự phát.']);
+
+const file=(i,p,st)=>{const e=st==='e';return`<div class="r hr" style="padding:12px 0;gap:14px"><div style="width:108px;height:72px;position:relative;flex:none;background:var(--film)">${[`filter:invert(1) brightness(.8)`,`clip-path:inset(0 ${100-p}% 0 0)`].map(x=>ph(i,`position:absolute;inset:0;width:100%;height:100%;${x}`)).join('')}</div><div style="flex:1;min-width:0"><div class="l">IMG_20${40+i}.${i%2?'HEIC':'JPG'}</div><div class="s k">${e?'Mất kết nối, dừng ở '+p+'%':p===100?'Tráng xong':'Đang tráng'}</div></div>${e?b('Thử lại'):`<span class="l" style="font-variant-numeric:tabular-nums">${p}%</span>`}</div>`};
+add('trang-phim','Tráng phim (thêm ảnh)',
+ top_('Bàn sáng')+P.filter((p,i)=>p[0]<800&&i!==0).map((p,i)=>mt(i,p[0]-20,p[1]+20,3.6,p[2],p[3])).join('')
+ +`<div class="a c" style="right:0;top:0;bottom:0;width:560px;background:var(--glass);box-shadow:var(--lift-2);padding:28px 36px;gap:16px;z-index:4"><div class="r" style="justify-content:space-between"><div class="t">Tráng 18 tấm, 62%</div>${b('Thu nhỏ')}</div><div class="s k">Cứ xem ảnh khác, phim vẫn tráng tiếp.</div><div class="c" style="gap:8px"><span class="l">Tên cuộn</span><div class="in">Đà Lạt, tháng Chạp</div><div class="r" style="gap:12px"><div class="in" style="flex:1">12 đến 14 tháng 12, 2025</div><div class="in" style="flex:1">Đà Lạt, Lâm Đồng</div></div></div><div>${file(1,100)}${file(2,74)}${file(3,31)}${file(4,48,'e')}${file(6,8)}</div><div class="r" style="margin-top:auto;gap:10px">${b('Tạm dừng')}${b('Thêm ảnh')}<span class="s k">1 lỗi, 2 tấm trùng đã bỏ qua</span></div></div>`+num(1,866,200)+num(2,866,420)+num(3,866,620),
+ at(16,58,`<div class="t">Tráng 18 tấm, 62%</div><div class="s k">Giữ màn hình mở để tráng nhanh hơn.</div>`)+at(0,56,b('Thu nhỏ'),'left:auto;right:12px')
+ +at(16,140,`<span class="l">Tên cuộn</span><div class="in">Đà Lạt, tháng Chạp</div><div class="in">12 đến 14 tháng 12, 2025</div><div class="in">Đà Lạt, Lâm Đồng</div>`,'width:358px;gap:8px','c')+at(16,340,file(1,100)+file(2,74)+file(4,48,'e')+file(3,31),'width:358px')+at(16,756,b('Tạm dừng')+b('Thêm ảnh'),'gap:8px','r')+num(1,345,132)+num(2,104,436)+num(3,346,522),
+ ['Ngày và nơi chốn tự điền từ ảnh, sửa được, không bắt buộc. Ảnh cùng dịp gộp thành một cuộn.','Thuốc tráng quét ngang: phần đã tải là ảnh thật, phần còn lại là âm bản. Vị trí ranh giới đúng bằng % tải, luôn kèm con số.','Lỗi tệp nào thì thử lại đúng tệp đó, tải tiếp từ phần còn dở.']);
+
+const rail=(x,y,h,ys)=>`<div class="a" style="left:${x}px;top:${y}px;height:${h}px;width:3px;background:var(--rule-control)"></div>`+ys.map((t,i)=>at(x-44,y+i*h/ys.length,`<span class="s" style="${i===1?'font-weight:700':''}">${t}</span>`)).join('');
+function khoD(sel){const s=sel?[1,2,3,8,9]:[],g1=grid(300,204,1010,132,2,0,s),g2=grid(300,g1.y+44,1010,132,3,5);
+ return at(300,172,'14 tháng 3, 2024, Huế','','l')+g1.h+at(300,g1.y+12,'13 tháng 3, 2024, Huế','','l')+g2.h+top_('Kho phim',`<div class="in k" style="width:280px">Tìm cuộn, ghi chú, nơi chốn</div>`)+at(48,100,`<div class="l">Tất cả <span class="k">5.012</span></div><div class="l">Khoanh yêu thích <span class="k">218</span></div><div class="l">Chưa rõ ngày <span class="k">37</span></div><div class="l">Thùng rác <span class="k">4</span></div><div class="hr" style="margin:10px 0"></div><div class="s k">Cuộn phim</div>${['Huế, tháng Ba','Đà Lạt, tháng Chạp','Nhà mới','Sinh nhật mẹ','Hội An'].map(t=>`<div class="l">${t}</div>`).join('')}`,'width:210px;gap:17px','c')
+ +at(300,96,['Năm','Nơi chốn','Ảnh và video','Người tải lên','Chưa có ghi chú'].map(t=>b(t)).join('')+`<span class="s k" style="margin-left:auto">Thưa</span><div style="width:130px;height:3px;background:var(--rule-control);position:relative"><div style="position:absolute;left:70px;top:-10px;width:12px;height:23px;background:var(--ink);border-radius:2px"></div></div><span class="s k">Dày</span>`,'width:1010px;gap:8px','r')
+ +rail(1392,172,660,['2025','2024','2023','2022','2021','2020'])
+ +(sel?`<div class="a r" style="left:300px;width:1010px;bottom:20px;padding:12px 16px;background:var(--glass);box-shadow:var(--lift-2);z-index:4;gap:10px"><span class="l" style="margin-right:auto">Đã chọn 5 tấm</span>${b('Thêm vào cuộn')}${b('Sửa ngày')}${b('Sửa nơi chốn')}${b('Tải về')}${b('Xóa')}${b('Bày lên bàn','w')}</div>`+num(1,260,830)+num(2,260,225):num(1,1378,128)+num(2,262,103)+num(3,870,23)+num(4,10,95))}
+function khoM(sel){const s=sel?[0,1,3,4]:[],g1=grid(4,212,346,84,3,0,s),g2=grid(4,g1.y+36,346,84,3,5);
+ return at(8,182,'14 tháng 3, 2024, Huế','','l')+g1.h+at(8,g1.y+7,'13 tháng 3, 2024, Huế','','l')+g2.h+at(16,54,sel?`<div class="t">Đã chọn 4 tấm</div>`:`<div class="in k" style="width:258px">Tìm cuộn, ghi chú, nơi chốn</div>`)+at(0,54,b(sel?'Bỏ chọn':'Cài đặt','p'),'left:auto;right:12px')+at(16,116,b('Cuộn phim')+b('Lọc')+b('Độ dày'),'gap:8px','r')
+ +`<div class="a" style="right:18px;top:212px;height:500px;width:3px;background:var(--rule-control)"></div>`+at(0,290,b('2024'),'left:auto;right:6px;z-index:2')
+ +(sel?`<div class="a" style="left:0;right:0;bottom:0;background:var(--glass);box-shadow:var(--lift-2);padding:14px 16px 42px;z-index:4;display:grid;gap:10px">${b('Bày lên bàn','w')}<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">${b('Vào cuộn')}${b('Tải về')}${b('Thêm nữa')}</div></div>`+num(1,8,664)+num(2,356,205):bn('Kho phim')+num(1,268,297)+num(2,300,122)+num(3,240,36)+num(4,0,100))}
+add('kho-phim','Kho phim',khoD(0),khoM(0),['Thanh thời gian: kéo tới tháng bất kỳ. Trên điện thoại, nhãn năm là tay nắm cao 44px.','Bộ lọc kết hợp được với nhau. Trên điện thoại gom vào nút "Lọc".','Phím / nhảy thẳng vào ô tìm. Gõ "da lat" vẫn ra "Đà Lạt".','Ngăn tủ: mỗi cuộn là một ngăn. Lưới giữ đúng tỉ lệ ảnh, không bo góc, không hiệu ứng.']);
+add('kho-chon','Kho phim khi đang chọn',khoD(1),khoM(1),['Thanh thao tác chỉ hiện khi đã chọn. "Bày lên bàn" kéo ngăn tủ ra và phim trượt lên mặt bàn. Quá 60 tấm (điện thoại 20) thì chia lượt.','Tấm được chọn có khoanh bút sáp. Chọn bằng kéo vùng, Shift + click, hoặc nhấn giữ rồi rê. Khi làm thật sẽ thêm dấu tích để không chỉ dựa vào màu.']);
+
+add('danh-sach','Danh sách theo thời gian',
+ top_('Bàn sáng')+at(48,104,`<div class="t">Huế, tháng Ba</div><div style="margin-top:20px">${b('Bày lên bàn')}</div>`)+[0,1,2].map(i=>{const y=100+i*280,po=i===1;return at(440,y,ph(i+2,`width:${po?170:390}px;height:255px`,po?240:360,po?360:240))+at(870,y+6,`<div class="cd">HUẾ 2024 &nbsp; ${14+i}A</div><div class="l" style="margin:12px 0 8px">${14+i} tháng 3, 2024. ${['Sông Hương','Chợ Đông Ba','Đồi Vọng Cảnh'][i]}</div><div class="n">${[noteA,noteB,'Leo lên tới nơi thì hết nắng.'][i]}</div>`,'width:440px')}).join('')+num(1,400,100),
+ [0,1].map(i=>at(0,170+i*400,ph(i+2,'width:390px;height:250px')+`<div style="padding:12px 16px"><div class="l">${14+i} tháng 3, 2024. ${['Sông Hương','Chợ Đông Ba'][i]}</div><div class="n" style="font-size:19px;margin-top:4px">${[noteA,noteB][i]}</div></div>`)).join('')+at(16,58,`<div class="t">Huế, tháng Ba</div>`)+at(16,108,b('Bày lên bàn'))+bn('Bàn sáng')+num(1,345,155),
+ ['Bản tương đương của mặt bàn cho người thích cuộn, cho bàn phím và trình đọc màn hình. Cùng dữ liệu, cùng thứ tự.']);
+
+const can=(t,s)=>`<div class="c" style="gap:10px;width:150px;flex:none"><div class="can">${t}</div><div class="s">${s}</div></div>`;
+add('thu','Thư hẹn ngày',
+ top_('Thư')+at(48,104,`<div class="t">Đang niêm phong</div>`)+at(48,190,can('14.02<br>2027','Từ [Tên A], còn 52 ngày')+can('01.09<br>2027','Từ [Tên B], còn 251 ngày'),'align-items:flex-start;gap:28px','r')+at(48,430,`<div class="t">Đã mở</div><div><div class="l">Gửi tụi mình sau một năm</div><div class="s k">Mở ngày 20 tháng 10, 2026</div></div>`,'','c')
+ +`<div class="a c" style="left:640px;top:104px;width:752px;gap:18px"><div class="t">Thư mới</div><div class="r" style="gap:24px"><span class="b p on">Viết</span><span class="b p">Ghi âm</span><span class="b p">Quay video</span></div><div class="n" style="height:380px;border-top:1px solid var(--rule-control);border-bottom:1px solid var(--rule-control);padding:20px 0">Lúc mở lá này chắc tụi mình đã dọn nhà xong rồi.</div><div class="r" style="gap:14px"><span class="l">Mở vào ngày</span><div class="in" style="width:220px">14 tháng 2, 2027</div><span style="margin-left:auto"></span>${b('Lưu nháp')}${b('Niêm phong thư','w')}</div><div class="s k">Sau khi niêm phong, cả hai đều không xem được cho tới ngày mở.</div></div>`+num(1,152,178)+num(2,596,626),
+ at(16,58,`<div class="t">Thư</div>`)+at(16,122,can('14.02<br>2027','Còn 52 ngày')+can('01.09<br>2027','Còn 251 ngày'),'gap:0;align-items:flex-start','r')+at(16,296,`<div class="t">Thư mới</div><div class="r" style="gap:16px"><span class="b p on">Viết</span><span class="b p">Ghi âm</span><span class="b p">Quay video</span></div><div class="n" style="height:130px;font-size:19px;border-top:1px solid var(--rule-control);border-bottom:1px solid var(--rule-control);padding:12px 0">Lúc mở lá này chắc tụi mình đã dọn nhà xong rồi.</div><div class="r" style="gap:12px"><span class="l">Mở vào ngày</span><div class="in" style="flex:1">14 tháng 2, 2027</div></div>${b('Niêm phong thư','w')}<div class="s k">Cả hai đều không xem được cho tới ngày mở.</div>`,'width:358px','c')+bn('Thư')+num(1,120,112)+num(2,352,650),
+ ['Trước ngày mở chỉ thấy cuộn phim dán kín, ngày mở và người viết. Máy chủ giữ kín nội dung.','Điều kiện được nói rõ ngay cạnh nút, trước khi niêm phong.']);
+
+const bar=w=>`<div style="width:${w}px;height:26px;border:1px solid var(--rule-control);display:flex"><div style="width:21%;background:var(--ink)"></div><div style="width:40%;background:var(--rule-control)"></div></div>`;
+const setr=(t,s,x)=>`<div class="hr r" style="padding:16px 0;justify-content:space-between"><div><div class="l">${t}</div><div class="s k">${s}</div></div>${x}</div>`;
+add('cai-dat','Cài đặt',
+ top_('')+at(48,104,`<div class="t">Cài đặt</div>`)+at(440,104,`<div class="l" style="margin-bottom:12px">Đã dùng 122 GB trong 200 GB</div>${bar(760)}<div class="s k" style="margin:10px 0 26px">Ảnh 42 GB, video 80 GB. Báo khi tới 80%.</div>`+setr('Người ấy','Chưa tham gia',b('Mời người ấy','w'))+setr('Người thân được xem','2 link đang mở, hết hạn sau 7 ngày',b('Quản lý link'))+setr('Những tấm không gợi lại','6 tấm',b('Xem lại'))+setr('Đèn phòng','Bàn sáng',b('Vào phòng tối'))+setr('Âm thanh','Đang tắt',b('Bật âm thanh'))+setr('Tải toàn bộ kho','Theo thư mục năm và tháng, kèm ghi chú',b('Tải toàn bộ kho'))+setr('Xóa toàn bộ kho','Cần cả hai xác nhận, chờ 30 ngày',b('Yêu cầu xóa kho')),'width:760px')+num(1,396,104)+num(2,396,690),
+ at(16,58,`<div class="t">Cài đặt</div>`)+at(16,120,`<div class="l" style="margin-bottom:10px">Đã dùng 122 GB trong 200 GB</div>${bar(358)}<div class="s k" style="margin:8px 0 14px">Ảnh 42 GB, video 80 GB</div>`+setr('Người ấy','Chưa tham gia',b('Mời người ấy','w'))+setr('Người thân','2 link đang mở',b('Quản lý link'))+setr('Không gợi lại','6 tấm',b('Xem lại'))+setr('Đèn phòng','Bàn sáng',b('Vào phòng tối'))+setr('Âm thanh','Đang tắt',b('Bật âm thanh'))+setr('Tải toàn bộ kho','Kèm ghi chú',b('Tải về'))+setr('Xóa toàn bộ kho','Cần cả hai xác nhận',b('Yêu cầu xóa')),'width:358px')+bn('')+num(1,340,108)+num(2,200,624),
+ ['Dung lượng tách theo ảnh và video.','Mỗi người luôn tự tải được toàn bộ kho. Xóa cả kho thì phải có hai người.']);
+
+/* ---------- dựng trang ---------- */
+document.querySelector('.idx').innerHTML=S.map(s=>`<a href="#${s.id}">${s.t}</a>`).join('');
+document.querySelector('main').innerHTML=S.map(s=>`<section id="${s.id}"><h2>${s.t}</h2><div class="row"><div class="fit"><div class="f d" role="img" aria-label="${s.t}, máy tính">${s.d}</div></div><div class="fit"><div class="f m" role="img" aria-label="${s.t}, điện thoại">${s.m}</div></div></div><ol class="notes">${s.notes.map(n=>`<li>${n}</li>`).join('')}</ol></section>`).join('');
+function fit(){const W=document.querySelector('main').clientWidth,wide=W>900,k=Math.min(1,(W-30)/1830);
+ document.querySelectorAll('.f').forEach(f=>{const w=f.offsetWidth,z=wide?k:Math.min(1,W/w);f.style.transform=`scale(${z})`;f.parentNode.style.cssText=`width:${Math.floor(w*z)}px;height:${Math.floor(f.offsetHeight*z)}px`})}
+addEventListener('resize',fit);fit();
+</script>
+</body></html>

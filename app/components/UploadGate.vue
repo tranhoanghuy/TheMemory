@@ -1,0 +1,46 @@
+<script setup lang="ts">
+// Cửa nhận ảnh: thả vào bất kỳ đâu, dán, hoặc bấm nút để chọn
+const up = useUploads()
+const input = useTemplateRef<HTMLInputElement>('input')
+const over = ref(false)
+let depth = 0
+const has = (e: DragEvent) => [...e.dataTransfer?.types ?? []].includes('Files')
+function enter(e: DragEvent) { if (has(e)) { depth++; over.value = true } }
+function leave(e: DragEvent) { if (has(e) && --depth <= 0) { depth = 0; over.value = false } }
+function hover(e: DragEvent) { if (has(e)) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy' } }
+/** Thả cả thư mục cũng được */
+async function walk(entry: FileSystemEntry): Promise<File[]> {
+  if (entry.isFile) return [await new Promise<File>((ok, no) => (entry as FileSystemFileEntry).file(ok, no))]
+  const reader = (entry as FileSystemDirectoryEntry).createReader(), all: File[] = []
+  for (;;) {
+    const part = await new Promise<FileSystemEntry[]>((ok, no) => reader.readEntries(ok, no))
+    if (!part.length) return all.filter(f => !f.name.startsWith('.') && f.name !== 'Thumbs.db')
+    for (const e of part) all.push(...await walk(e))
+  }
+}
+async function drop(e: DragEvent) {
+  if (!has(e)) return
+  e.preventDefault(); depth = 0; over.value = false
+  const entries = [...e.dataTransfer!.items].map(i => i.webkitGetAsEntry()).filter(v => !!v), plain = [...e.dataTransfer!.files]
+  up.add(entries.length ? (await Promise.all(entries.map(walk))).flat() : plain)
+}
+function paste(e: ClipboardEvent) {
+  const list = [...e.clipboardData?.files ?? []]
+  if (list.length) { e.preventDefault(); up.add(list) }
+}
+function picked() { up.add([...input.value!.files ?? []]); input.value!.value = '' }
+const events = { dragenter: enter, dragleave: leave, dragover: hover, drop, paste } as Record<string, (e: never) => void>
+onMounted(() => { for (const [k, f] of Object.entries(events)) addEventListener(k, f as EventListener); void up.restore() })
+onBeforeUnmount(() => { for (const [k, f] of Object.entries(events)) removeEventListener(k, f as EventListener) })
+defineExpose({ pick: () => input.value?.click() })
+</script>
+
+<template>
+  <input ref="input" type="file" multiple hidden accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif" @change="picked">
+  <div v-if="over" class="over"><p>Thả ảnh xuống bàn</p></div>
+</template>
+
+<style scoped>
+.over { position: fixed; inset: 0; z-index: var(--z-notice); pointer-events: none; display: grid; place-items: center; background: color-mix(in srgb, var(--glass) 82%, transparent); outline: 4px dashed var(--ink); outline-offset: -20px; }
+.over p { font: var(--text-display); font-stretch: var(--wdth-title); text-align: center; padding: 0 32px; }
+</style>

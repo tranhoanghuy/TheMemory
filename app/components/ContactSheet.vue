@@ -1,0 +1,57 @@
+<script setup lang="ts">
+// Bản in tiếp xúc: phim cắt thành từng đoạn, đặt cạnh nhau để tìm nhanh
+const props = defineProps<{ items: Slide[], cols: number, picking: boolean, picked: Set<string>, hidden?: string | null, notes?: Record<string, string> }>()
+const emit = defineEmits<{ open: [id: string], pick: [id: string, range: boolean] }>()
+let timer = 0, held = false
+function down(e: PointerEvent, id: string) {
+  held = false
+  if (e.pointerType !== 'touch' || props.picking) return
+  timer = window.setTimeout(() => { held = true; navigator.vibrate?.(8); emit('pick', id, false) }, 420)
+}
+const cancel = () => clearTimeout(timer)
+function click(e: MouseEvent, id: string) {
+  cancel()
+  if (held) { held = false; return }
+  if (props.picking || e.ctrlKey || e.metaKey) emit('pick', id, e.shiftKey)
+  else emit('open', id)
+}
+const day = (m: Slide) => m.date ? `${Number(m.date.slice(8, 10))}/${Number(m.date.slice(5, 7))}` : ''
+const label = (m: Slide, i: number) => props.notes?.[m.id] ?? (i === 0 || day(m) !== day(props.items[i - 1]!) ? day(m) : '')
+function key(e: KeyboardEvent, i: number) {
+  const step = ({ ArrowLeft: -1, ArrowRight: 1, ArrowUp: -props.cols, ArrowDown: props.cols } as Record<string, number>)[e.key]
+  if (!step) return
+  const all = [...document.querySelectorAll<HTMLElement>('.tile')], at = all.indexOf(e.currentTarget as HTMLElement)
+  void i
+  if (all[at + step]) { e.preventDefault(); all[at + step]!.focus() }
+}
+</script>
+
+<template>
+  <ul class="cut" :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }">
+    <li v-for="(m, i) in items" :key="m.id">
+      <button
+        type="button" class="tile" :data-id="m.id" :aria-pressed="picking ? picked.has(m.id) : undefined" :aria-label="`${altOf(m)}. ${caption(m)}`" :class="{ on: picked.has(m.id) }"
+        @pointerdown="down($event, m.id)" @pointerup="cancel" @pointercancel="cancel" @pointermove="$event.pointerType === 'touch' && Math.abs($event.movementY) > 3 && cancel()" @contextmenu="picking && $event.preventDefault()" @click="click($event, m.id)" @keydown="key($event, i)"
+      >
+        <span class="shot" :style="{ backgroundImage: `url(${m.blur})`, visibility: hidden === m.id ? 'hidden' : undefined }"><img :src="m.sm" alt="" loading="lazy" decoding="async" crossorigin="anonymous" draggable="false"></span>
+        <span class="code"><b>{{ m.no }}</b><span>{{ label(m, i) }}</span><i v-if="m.notes.length" title="Có ghi chú" /></span>
+        <svg v-if="picked.has(m.id)" class="ring" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true"><path d="M9 12C30 3 78 3 92 11 97 28 96 50 90 61 66 68 28 67 9 60 3 44 4 22 13 9" /></svg>
+      </button>
+    </li>
+  </ul>
+</template>
+
+<style scoped>
+.cut { display: grid; gap: 7px 0; }
+.tile { --p: 9px; position: relative; display: block; width: 100%; height: var(--tile-h); padding: 13px 2px 20px; border: 0; cursor: pointer; background: repeating-linear-gradient(90deg, transparent 0 4px, var(--perf-light) 4px calc(4px + 5px), transparent calc(4px + 5px) 14px) 0 3px / 100% 6px no-repeat, var(--film); color: var(--film-code); -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; touch-action: pan-y; }
+.shot { display: block; height: 100%; background-size: cover; background-position: center; overflow: hidden; border-radius: 1px; }
+.shot img { width: 100%; height: 100%; object-fit: cover; }
+.code { position: absolute; left: 5px; right: 5px; bottom: 3px; display: flex; gap: 6px; align-items: center; font: var(--text-code); font-size: .6875rem; line-height: 14px; font-variant-numeric: tabular-nums; }
+.code b { font-weight: 500; } .code span { font-weight: 700; color: #F4EDE6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code i { margin-left: auto; width: 14px; height: 4px; border-radius: 2px; background: #F2CD6B; transform: rotate(-8deg); }
+.tile:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--ink); z-index: 1; }
+.on .shot { opacity: .8; }
+/* Khoanh bút sáp, như người ta chọn ảnh trên bản in tiếp xúc */
+.ring { position: absolute; inset: 6px 0 12px; width: 100%; height: calc(100% - 18px); pointer-events: none; }
+.ring path { fill: none; stroke: #ff4a3d; stroke-width: 5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+</style>

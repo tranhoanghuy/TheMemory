@@ -1,0 +1,39 @@
+{
+  "name": "the-memory",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "preview": "nuxt preview",
+    "samples": "node scripts/samples.mjs",
+    "test": "vitest run",
+    "typecheck": "nuxt typecheck",
+    "dev:local": "nuxt dev --port 4300 --dotenv .env.local",
+    "local": "node scripts/local.mjs",
+    "local:stop": "supabase stop && docker compose -f compose.local.yml stop",
+    "start": "node --env-file=.env .output/server/index.mjs"
+  },
+  "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
+    "aws4fetch": "^1.0.20",
+    "exifr": "^7.1.3",
+    "heic-decode": "^2.1.0",
+    "motion-v": "^2.15.0",
+    "nuxt": "^4.7.1",
+    "ogl": "^1.0.11",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "playwright-core": "^1.66.1",
+    "sharp": "^0.35.6",
+    "supabase": "^3.8.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.4"
+  }
+}
