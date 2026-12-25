@@ -47,7 +47,13 @@ npm run backup -- /duong/dan/o-cung-khac --verify   # đọc lại cả bản sa
 
 Đặt lịch chạy hằng tuần, và chạy `--verify` mỗi tháng. Lệnh báo lỗi (mã thoát 1) khi có tệp không khớp. Bản sao chỉ thêm, không xóa.
 
-Bản sao gồm tệp gốc trong `tep/` và toàn bộ dữ liệu dạng JSON trong `du-lieu/`, **kể cả nội dung thư chưa tới ngày mở**, nên hãy cất ở ổ đã mã hóa. Khôi phục phải làm tay: chép `tep/` ngược lên bucket với đúng tên, rồi nạp JSON vào database. Tài khoản đăng nhập không nằm trong bản sao này, nên cần thêm `npx supabase db dump`.
+Bản sao gồm tệp gốc trong `tep/` và toàn bộ dữ liệu dạng JSON trong `du-lieu/`, **kể cả nội dung thư chưa tới ngày mở**, nên hãy cất ở ổ đã mã hóa. Khôi phục phải làm tay: chép `tep/` ngược lên bucket với đúng tên, rồi nạp JSON vào database. Tài khoản đăng nhập không nằm trong bản sao này, phải xuất riêng sau mỗi lần sao lưu (cần đã chạy `npx supabase link`):
+
+```sh
+npx supabase db dump --remote --data-only --schema auth -f /duong/dan/o-cung-khac/tai-khoan-2026-12-25.sql   # đổi ngày trong tên tệp
+```
+
+Đừng bỏ cờ nào: thiếu `--remote` thì lệnh đọc database trên máy, thiếu `--data-only` thì chỉ có cấu trúc, không có tài khoản. Mở tệp ra phải thấy `INSERT INTO "auth"."users"`. Tệp chứa email, mã băm mật khẩu và phiên đăng nhập, nên cất cùng ổ đã mã hóa và không commit. Khi khôi phục, nạp tài khoản trước rồi mới nạp JSON, vì dữ liệu hai người gắn với mã tài khoản cũ.
 
 ## Dữ liệu đi đâu
 
