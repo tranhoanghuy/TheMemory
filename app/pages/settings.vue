@@ -83,10 +83,11 @@ async function out() {
       <p>Bản gốc đang chiếm {{ sizeText(use.photo + use.video) }} trong {{ sizeText(use.limit) }}: ảnh {{ sizeText(use.photo) }}, video {{ sizeText(use.video) }}.</p>
       <div class="bar" role="img" :aria-label="`Đã dùng ${Math.round(full * 100)}%`"><i :style="{ width: `${Math.min(100, use.photo / use.limit * 100)}%` }" /><i class="v" :style="{ width: `${Math.min(100, use.video / use.limit * 100)}%` }" /></div>
       <p v-if="full >= .8" class="error" role="alert">Kho đã đầy {{ Math.round(full * 100) }}%. Nâng dung lượng, hoặc dọn bớt thùng rác.</p>
-      <template v-if="use.years.length">
+      <template v-if="use.years.length || use.letters.opened || use.letters.unopened">
         <h3>Tải toàn bộ kho về máy</h3>
-        <p>Mỗi năm một tệp ZIP, xếp theo tháng, gồm bản gốc và ghi chú. Tải xong hãy mở thử trước khi cất.</p>
-        <ul class="lines"><li v-for="y in use.years" :key="y.year ?? 0"><span>{{ y.year ?? 'Chưa rõ ngày' }}<small>{{ y.total }} tấm, {{ sizeText(y.bytes) }}</small></span><a class="btn" :href="`/api/export/${y.year ?? 'chua-ro-ngay'}`" download>Tải {{ y.year ? `năm ${y.year}` : 'phần này' }}</a></li></ul>
+        <p>{{ use.years.length ? 'Ảnh và video: mỗi năm một tệp ZIP, xếp theo tháng, gồm bản gốc và ghi chú. ' : '' }}Thư nằm ở gói riêng, chỉ có những lá chính bạn đã mở. Tải xong hãy mở thử trước khi cất.</p>
+        <ul class="lines"><li v-for="y in use.years" :key="y.year ?? 0"><span>{{ y.year ?? 'Chưa rõ ngày' }}<small>{{ y.total }} tấm, {{ sizeText(y.bytes) }}</small></span><a class="btn" :href="`/api/export/${y.year ?? 'chua-ro-ngay'}`" download>Tải {{ y.year ? `năm ${y.year}` : 'phần này' }}</a></li>
+          <li v-if="use.letters.opened || use.letters.unopened"><span>Thư hẹn ngày<small>{{ [`${use.letters.opened} lá bạn đã mở`, use.letters.unopened && `${use.letters.unopened} lá tới ngày mà bạn chưa mở, mở rồi mới có trong gói`].filter(Boolean).join(', ') }}</small></span><a v-if="use.letters.opened" class="btn" href="/api/export/thu" download>Tải thư</a><NuxtLink v-else to="/thu" class="btn">Tới hộp thư</NuxtLink></li></ul>
       </template>
     </section>
     <section>

@@ -1,3 +1,5 @@
+import type { H3Event } from 'h3'
+import { Readable } from 'node:stream'
 import { crc32 } from 'node:zlib'
 
 /** Ghi ZIP theo dòng, không nén (ảnh và video vốn đã nén), không giữ gì trong bộ nhớ ngoài mục lục */
@@ -45,4 +47,29 @@ export async function* zip(files: Packed[]) {
   }
   end.writeUInt32LE(0x06054B50, 0); end.writeUInt16LE(Math.min(n, 0xFFFF), 8); end.writeUInt16LE(Math.min(n, 0xFFFF), 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(Math.min(at, BIG), 16)
   yield end
+}
+
+/** Tên tệp mở được trên mọi hệ điều hành */
+export const safeName = (v: string) => [...v.normalize('NFC')].map(c => /[\\/:*?"<>|]/.test(c) || c < ' ' ? '_' : c).join('').replace(/^\.+/, '_').slice(-120) || 'anh'
+/** Trùng tên thì thêm _2, _3 trước đuôi tệp */
+export function uniquePaths() {
+  const used = new Set<string>()
+  return (dir: string, name: string) => {
+    let path = `${dir}/${name}`
+    for (let n = 2; used.has(path.toLowerCase()); n++) path = `${dir}/${name.replace(/(\.[^.]*)?$/, `_${n}$1`)}`
+    used.add(path.toLowerCase())
+    return path
+  }
+}
+export const packText = (path: string, text: string, date: string | null = null): Packed => {
+  const b = Buffer.from(text)
+  return { path, size: b.length, date, open: async () => (async function* () { yield b })() }
+}
+/** Chảy thẳng từ kho qua đây, không ghi tạm ra đĩa */
+export function sendZip(event: H3Event, name: string, files: Packed[]) {
+  setHeaders(event, { 'content-type': 'application/zip', 'content-length': zipSize(files), 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'private, no-store' })
+  const out = Readable.from(zip(files), { objectMode: false, highWaterMark: 1 << 20 })
+  out.on('error', e => console.error('[export]', e.message))
+  event.node.res.on('close', () => out.destroy()) // người dùng hủy tải thì thôi đọc kho
+  return sendStream(event, out)
 }
