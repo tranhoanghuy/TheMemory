@@ -140,15 +140,16 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
 <template>
   <main class="kho" :style="{ '--tile-h': `${rowH}px` }">
     <header class="top">
-      <NuxtLink to="/" class="btn">Bàn sáng</NuxtLink>
+      <NuxtLink to="/" class="btn desk-only">Bàn sáng</NuxtLink>
       <input v-model="typed" type="search" class="field find" placeholder="Tìm nơi chụp, ghi chú, tháng 3 2024" aria-label="Tìm trong kho phim" enterkeyhint="search">
-      <select v-if="reels && reels.length > 1 && !filtering" class="field jump" aria-label="Tới cuộn" @change="jump">
+      <select v-if="reels && reels.length > 1 && !filtering" class="field jump desk-only" aria-label="Tới cuộn" @change="jump">
         <option value="">Tới cuộn</option>
         <optgroup v-for="[y, rs] in years" :key="y" :label="y"><option v-for="r in rs" :key="r.id" :value="r.id">{{ reelTitle(r) }}, {{ countOf(r) }}</option></optgroup>
       </select>
       <button type="button" class="btn" :aria-pressed="picking" @click="picking ? stop() : picking = true">Chọn nhiều</button>
-      <button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button>
+      <button type="button" class="btn main desk-only" @click="gate?.pick()">Thêm ảnh</button>
     </header>
+    <TimeRail v-if="list.length > 1" :reels="list" />
 
     <div ref="page" class="rolls">
       <h1 class="sr-only">Kho phim</h1>
@@ -168,9 +169,9 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
         <ReelSection v-else :ref="el => keepSection('tim', el)" :source="{ ...filters, q: term }" :total="found" :cols="cols" :row-h="rowH" :picking="picking" :picked="picked" :hidden="lifted" :version="version" @open="open" @more="more" @pick="pick" />
       </template>
       <div v-else-if="!reels?.length" class="none"><h2>Kho chưa có cuộn nào</h2><p>Thêm vài tấm, ảnh cùng một dịp sẽ tự vào chung một cuộn.</p><button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button></div>
-      <section v-for="r in list" :id="`r-${r.id}`" :key="r.id" :aria-labelledby="`h-${r.id}`">
+      <section v-for="r in list" :id="`r-${r.id}`" :key="r.id" :aria-labelledby="`h-${r.id} d-${r.id}`">
         <div class="head">
-          <div><h2 :id="`h-${r.id}`">{{ reelTitle(r) }}</h2><p class="soft">{{ r.kind === 'undated' ? '' : `${dateRange(r.first, r.last)}, ` }}{{ countOf(r) }}</p></div>
+          <div><h2 :id="`h-${r.id}`">{{ reelTitle(r) }}</h2><p :id="`d-${r.id}`" class="soft">{{ r.kind === 'undated' ? '' : `${dateRange(r.first, r.last)}, ` }}{{ countOf(r) }}</p></div>
           <button v-if="picking" type="button" class="btn" @click="pickAll(r.id)">Chọn cả cuộn</button>
           <NuxtLink v-else :to="{ path: '/', query: { cuon: r.id } }" class="btn">Bày lên bàn</NuxtLink>
         </div>
@@ -200,6 +201,7 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
     <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @lifted="lifted = $event" @closed="closed" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
     <UploadGate ref="gate" /><UploadTray @see="router.push({ path: '/', query: { cuon: $event } })" /><UndoNotice ref="notice" /><ShareSheet ref="shareSheet" />
+    <PhoneNav @add="gate?.pick()" />
   </main>
 </template>
 
@@ -207,7 +209,7 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
 .kho { min-height: 100dvh; background: var(--glass); }
 .top { position: sticky; top: 0; z-index: var(--z-nav); display: flex; gap: 8px; align-items: center; padding: calc(12px + env(safe-area-inset-top)) var(--gutter) 12px; background: var(--glass); border-bottom: 1px solid var(--rule); }
 .find { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; } .jump { width: 190px; min-height: 44px; padding: 8px; font: var(--text-label); }
-.rolls { padding: 0; margin: 20px var(--gutter) 140px; }
+.rolls { padding: 0; margin: 20px max(var(--gutter), 52px) 140px var(--gutter); }
 .sift { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px; margin: -4px; } .sift .btn { flex: none; } .sift .field { width: auto; flex: none; min-height: 44px; padding: 8px 10px; font: var(--text-label); }
 .dense { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin: 0 0 8px; min-height: 44px; font: var(--text-small); } .dense input { width: 130px; height: 44px; accent-color: var(--ink); }
 section { margin-bottom: 44px; scroll-margin-top: 84px; }
@@ -220,8 +222,8 @@ section { margin-bottom: 44px; scroll-margin-top: 84px; }
 h3 { font: var(--text-label); margin: 24px 0 8px; } .row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 200px; } .save { margin-top: 16px; }
 .targets .btn { width: 100%; justify-content: space-between; margin-bottom: 6px; white-space: normal; text-align: left; gap: 12px; } .targets span { font: var(--text-small); color: var(--ink-soft); }
 @media (max-width: 760px) {
-  .top { flex-wrap: wrap; padding-inline: 12px; } .find { order: 5; flex: 1 1 50%; } .jump { order: 6; flex: 0 0 108px; width: 108px; } .top .main { margin-left: auto; } .top .btn { padding: 0 12px; }
-  .rolls { margin-inline: 12px; } section { scroll-margin-top: 136px; }
+  .top { padding-inline: 12px; } .top .btn { padding: 0 12px; }
+  .rolls { margin-inline: 12px 48px; }
   .acts { flex-wrap: wrap; padding-inline: 12px; } .acts strong { flex: 1 0 100%; } .acts .btn { padding: 0 10px; flex: 1 0 auto; }
 }
 </style>

@@ -17,14 +17,14 @@ const layout = shallowRef<Layout>(layoutReel(props.items.length, 6, 4))
 const spots = ref<Spot[]>([])
 const inView = ref(new Set<number>())
 const ready = ref(false)
-const view = { w: 0, h: 0 }
+const view = { w: 0, h: 0, nav: 0 }
 /** Tên cuộn dài thì cắt cho vừa bề ngang; kính lúp vẽ cùng dòng chữ này */
 const heading = computed(() => {
   const max = Math.floor(layout.value.title.w / (TITLE_PX.size * 0.6))
   return props.title.length > max ? `${props.title.slice(0, max - 1).trimEnd()}…` : props.title
 })
 const half = computed(() => MOUNT * mm.value / 2)
-const pad = () => view.w < 760 ? { top: 60 + (props.inset ?? 0), bottom: 76, side: 4 } : { top: 76 + (props.inset ?? 0), bottom: 84, side: 24 }
+const pad = () => view.w < 760 ? { top: 60 + (props.inset ?? 0), bottom: 76 + view.nav, side: 4 } : { top: 76 + (props.inset ?? 0), bottom: 84, side: 24 }
 const store = () => `spots:${props.storeKey}:${cols.value}`
 
 let cam: Cam = { x: 0, y: 0, z: 1 }
@@ -42,7 +42,7 @@ function measure() {
   const r = root.value!.getBoundingClientRect()
   if (!r.width) return
   const first = !ready.value, oldCols = cols.value
-  view.w = r.width; view.h = r.height
+  view.w = r.width; view.h = r.height; view.nav = document.querySelector<HTMLElement>('.phone-nav')?.offsetHeight ?? 0
   cols.value = view.w < 760 ? 2 : view.w < 1180 || props.items.length <= 8 ? 4 : 6
   mm.value = view.w < 760 ? 3.3 : 4
   if (first || oldCols !== cols.value) {
@@ -458,7 +458,7 @@ defineExpose({
         v-for="(m, i) in items" :key="m.id" ref="buttons" type="button" class="slide" :data-i="i" :data-id="m.id"
         :class="{ lifted: lifted === i, gone: hidden === m.id }"
         :style="spots[i] && { transform: `translate(${spots[i].x - half}px, ${spots[i].y - half}px) rotate(${spots[i].tilt}deg)` }"
-        :aria-label="`${altOf(m)}. ${caption(m)}`"
+        :aria-label="`Tấm ${m.no}. ${altOf(m)}. ${caption(m)}${m.favorite ? ', yêu thích' : ''}`"
         @click="clicked($event, m.id)" @keydown="key($event, i)" @focus="focused($event, i)" @blur="blurred"
       >
         <SlideMount v-if="inView.has(i)" :item="m" />
@@ -482,7 +482,7 @@ defineExpose({
 .ready .world { visibility: visible; }
 .title { position: absolute; pointer-events: none; }
 .title h1 { line-height: 46px; letter-spacing: 0; white-space: nowrap; }
-.title p { font: var(--text-small); line-height: 20px; margin-top: 8px; color: var(--ink-soft); }
+.title p { font: var(--text-small); line-height: 20px; margin-top: 8px; color: var(--ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .slide { position: absolute; left: 0; top: 0; display: block; padding: 0; border: 0; background: none; width: var(--mount-size); height: var(--mount-size); border-radius: var(--radius-mount); box-shadow: var(--lift-0); -webkit-touch-callout: none; }
 .slide:focus-visible { box-shadow: 0 0 0 3px var(--glass), 0 0 0 7px var(--ink); }
 .slide.lifted { box-shadow: var(--lift-2); z-index: var(--z-lifted); }

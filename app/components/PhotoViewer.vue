@@ -101,8 +101,16 @@ async function show(n: number, velocity?: number) {
   else { ox.jump(ox.get() + step * box.vw); spring(ox, 0, undefined, velocity) }
   center(true)
 }
+/* Dải phim chỉ vẽ những khung gần chỗ đang xem; cuộn nghìn tấm vẫn mở nhanh */
+const NEAR = 16, mid = ref(0)
+const film = computed(() => { const from = Math.max(0, mid.value - NEAR); return { from, after: Math.max(0, props.items.length - mid.value - NEAR - 1), list: props.items.slice(from, mid.value + NEAR + 1) } })
+watch(index, (i) => { if (i >= 0) mid.value = i }, { flush: 'sync' })
+function drift() {
+  const s = strip.value!, step = (s.firstElementChild as HTMLElement).offsetWidth * 38 / 36, at = clamp(Math.round(s.scrollLeft / step), 0, props.items.length - 1)
+  if (Math.abs(at - mid.value) > 5) mid.value = at
+}
 function center(smooth: boolean) {
-  const s = strip.value, el = s?.children[index.value] as HTMLElement | undefined
+  const s = strip.value, el = s?.children[index.value - film.value.from] as HTMLElement | undefined
   if (s && el) s.scrollTo({ left: el.offsetLeft + el.offsetWidth / 2 - s.clientWidth / 2, behavior: smooth && !reduced ? 'smooth' : 'instant' })
 }
 
@@ -202,8 +210,8 @@ defineExpose({ open, close: () => close() })
         <p v-if="item.credit" class="credit">Ảnh mẫu: <a :href="item.credit.url" target="_blank" rel="noreferrer">{{ item.credit.author }}, Unsplash</a></p>
       </div>
       <div class="film film-scale fade">
-        <div ref="strip" class="frames">
-          <button v-for="(m, i) in items" :key="m.id" type="button" :aria-label="`Tấm ${i + 1}: ${altOf(m)}`" :aria-current="i === index" @click="show(i)">
+        <div ref="strip" class="frames" :style="{ '--before': film.from, '--after': film.after }" @scroll.passive="drift">
+          <button v-for="(m, i) in film.list" :key="m.id" type="button" :aria-label="`Tấm ${film.from + i + 1}: ${altOf(m)}`" :aria-current="film.from + i === index" @click="show(film.from + i)">
             <img :src="m.sm" alt="" crossorigin="anonymous" loading="lazy" draggable="false">
           </button>
         </div>
@@ -249,6 +257,7 @@ defineExpose({ open, close: () => close() })
 .film::before { top: calc(2 * var(--mm)); } .film::after { bottom: calc(2 * var(--mm)); }
 .frames { position: relative; display: flex; gap: calc(2 * var(--mm)); height: 100%; align-items: center; overflow-x: auto; scrollbar-width: none; padding: 0 calc(50% - 18 * var(--mm)); }
 .frames button { flex: none; width: var(--frame-long); height: var(--frame-short); padding: 0; border: 0; background: none; cursor: pointer; opacity: .55; }
+.frames button:first-child { margin-left: calc(var(--before) * 38 * var(--mm)); } .frames button:last-child { margin-right: calc(var(--after) * 38 * var(--mm)); }
 .frames img { width: 100%; height: 100%; object-fit: cover; border-radius: var(--radius-frame); }
 .frames button:hover { opacity: .85; }
 .frames [aria-current="true"] { opacity: 1; outline: 3px solid var(--wax); outline-offset: -1px; border-radius: 6px 3px 7px 4px; }

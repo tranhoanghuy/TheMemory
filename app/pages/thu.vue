@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { SheetDialog } from '#components'
+import type { SheetDialog, UploadGate } from '#components'
 import type { Letter, LetterInfo, LetterList } from '#shared/types/api'
 
 useHead({ title: 'Thư hẹn ngày' })
-const api = useApi(), me = useMe()
+const api = useApi(), me = useMe(), gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
 const { data, error: lost, refresh } = await useAsyncData('letters', () => api<LetterList>('/api/letters'))
 const nameOf = (l: LetterInfo | Letter) => l.by === me.value?.slot ? 'bạn' : me.value?.people?.find(p => p.slot === l.by)?.name ?? 'người ấy'
 const sealed = computed(() => data.value?.items.filter(l => l.days) ?? [])
@@ -78,7 +78,7 @@ async function read(l: LetterInfo) {
 
 <template>
   <main class="post">
-    <nav aria-label="Trang"><NuxtLink to="/" class="btn">Bàn sáng</NuxtLink><NuxtLink to="/kho" class="btn">Kho phim</NuxtLink></nav>
+    <nav aria-label="Trang" class="desk-only"><NuxtLink to="/" class="btn">Bàn sáng</NuxtLink><NuxtLink to="/kho" class="btn">Kho phim</NuxtLink></nav>
     <h1>Thư hẹn ngày</h1>
     <p v-if="lost" class="error" role="alert">{{ say(lost) }} <button type="button" class="btn" @click="refresh()">Tải lại</button></p>
     <p v-if="trouble" class="error" role="alert">{{ trouble }}</p>
@@ -115,14 +115,16 @@ async function read(l: LetterInfo) {
         <video v-else :src="letter.url!" controls playsinline aria-label="Thư quay video" />
       </template>
     </SheetDialog>
+    <UploadGate ref="gate" /><UploadTray @see="navigateTo({ path: '/', query: { cuon: $event } })" />
+    <PhoneNav @add="gate?.pick()" />
   </main>
 </template>
 
 <style scoped>
-.post { min-height: 100dvh; background: var(--table-light), var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) calc(60px + env(safe-area-inset-bottom)); }
-nav { display: flex; gap: 8px; } h1 { margin: 28px 0 20px; } h2 { font: var(--text-heading); letter-spacing: 0; margin-bottom: 16px; }
+.post { min-height: 100dvh; background: var(--table-light), var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) calc(60px + var(--nav) + env(safe-area-inset-bottom)); }
+nav:not(.phone-nav) { display: flex; gap: 8px; } h1 { margin: 28px 0 20px; } h2 { font: var(--text-heading); letter-spacing: 0; margin-bottom: 16px; }
 .desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 460px); gap: 40px 64px; align-items: start; }
-section { margin-bottom: 36px; } ul { list-style: none; padding: 0; margin: 0; } .cans { display: flex; flex-wrap: wrap; gap: 28px 20px; }
+section:not(.tray) { margin-bottom: 36px; } ul { list-style: none; padding: 0; margin: 0; } .cans { display: flex; flex-wrap: wrap; gap: 28px 20px; }
 .read li { border-top: 1px solid var(--rule); } .read button { width: 100%; min-height: 48px; padding: 8px 0; border: 0; background: none; color: inherit; font: var(--text-body); text-align: left; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .none { max-width: 38ch; } .soft { color: var(--ink-soft); font: var(--text-small); margin-top: 10px; }
 .kinds { display: flex; gap: 8px; margin-bottom: 16px; } .pen, .body { font: var(--text-note); } .pen { resize: vertical; } .day { max-width: 220px; }

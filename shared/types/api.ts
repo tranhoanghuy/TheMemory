@@ -29,6 +29,7 @@ export interface ShareInfo { id: string, title: string, by: 0 | 1, total: number
 export interface SharedPage { title: string, days: number, total: number, items: (Pick<Memory, 'id' | 'w' | 'h' | 'blur' | 'date' | 'sm' | 'hi'> & { film: boolean })[] }
 /** Dung lượng bản gốc, tính bằng byte. year null là chưa rõ ngày. */
 export interface Usage { photo: number, video: number, limit: number, years: { year: number | null, total: number, bytes: number }[] }
+export interface Recall { memory: Memory, reelId: string, years: number }
 export interface UploadTicket { id: string, partSize: number, done: number[], duplicateOf?: undefined }
 export interface DuplicateTicket { duplicateOf: string }
 export interface UploadResult { memory?: Memory, reelId?: string | null, duplicateOf?: string }

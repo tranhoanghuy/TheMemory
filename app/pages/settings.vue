@@ -9,7 +9,7 @@ const link = ref(''), error = ref(''), copied = ref(false), busy = ref(false)
 const partner = computed(() => me.value?.people?.find(p => p.slot !== me.value?.slot))
 const gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
 const api = useApi()
-const { data: use, refresh: reuse } = await useAsyncData('usage', () => api<Usage>('/api/export')), { data: links, refresh: relink } = await useAsyncData('shares', () => api<ShareInfo[]>('/api/shares'))
+const { data: use, error: useBad, refresh: reuse } = await useAsyncData('usage', () => api<Usage>('/api/export')), { data: links, error: linksBad, refresh: relink } = await useAsyncData('shares', () => api<ShareInfo[]>('/api/shares'))
 const full = computed(() => use.value ? (use.value.photo + use.value.video) / use.value.limit : 0), trouble = ref('')
 watch(up.active, (n) => { if (!n) void reuse() })
 async function revoke(id: string) { trouble.value = ''; try { await $fetch(`/api/shares/${id}`, { method: 'DELETE' }) } catch (e) { trouble.value = say(e) } await relink() }
@@ -50,7 +50,8 @@ async function out() {
       <p>Vào takeout.google.com, chọn riêng Google Photos rồi tải các tệp ZIP về. Chọn tất cả tệp ZIP cùng lúc, không cần giải nén. Ngày và nơi chụp lấy cả từ dữ liệu Google kèm theo. Đóng web giữa chừng thì chọn lại, tấm nào đã có sẽ tự được bỏ qua.</p>
       <div class="row"><button type="button" class="btn main" @click="gate?.pick()">Chọn tệp ZIP</button><button type="button" class="btn" @click="gate?.pickFolder()">Chọn thư mục</button></div>
     </section>
-    <section v-if="use">
+    <section v-if="useBad"><h2>Dung lượng</h2><p role="alert">Chưa đọc được dung lượng. {{ say(useBad) }}</p><button type="button" class="btn" @click="reuse()">Tải lại</button></section>
+    <section v-else-if="use">
       <h2>Dung lượng</h2>
       <p>Bản gốc đang chiếm {{ sizeText(use.photo + use.video) }} trong {{ sizeText(use.limit) }}: ảnh {{ sizeText(use.photo) }}, video {{ sizeText(use.video) }}.</p>
       <div class="bar" role="img" :aria-label="`Đã dùng ${Math.round(full * 100)}%`"><i :style="{ width: `${Math.min(100, use.photo / use.limit * 100)}%` }" /><i class="v" :style="{ width: `${Math.min(100, use.video / use.limit * 100)}%` }" /></div>
@@ -63,7 +64,8 @@ async function out() {
     </section>
     <section>
       <h2>Link đang chia sẻ</h2>
-      <p v-if="!links?.length">Chưa có link nào. Trong Kho phim, chọn vài tấm rồi bấm Chia sẻ.</p>
+      <template v-if="linksBad"><p role="alert">Chưa đọc được danh sách link. {{ say(linksBad) }}</p><button type="button" class="btn" @click="relink()">Tải lại</button></template>
+      <p v-else-if="!links?.length">Chưa có link nào. Trong Kho phim, chọn vài tấm rồi bấm Chia sẻ.</p>
       <ul v-else class="lines"><li v-for="l in links" :key="l.id"><span>{{ l.title }}<small>{{ l.total }} tấm, còn {{ l.days }} ngày</small></span><button type="button" class="btn" :aria-label="`Thu hồi link ${l.title}`" @click="revoke(l.id)">Thu hồi</button></li></ul>
       <p v-if="trouble" class="error" role="alert">{{ trouble }}</p>
     </section>
@@ -78,11 +80,12 @@ async function out() {
       <button type="button" class="btn" @click="out">Đăng xuất</button>
     </section>
     <UploadGate ref="gate" /><UploadTray @see="navigateTo({ path: '/', query: { cuon: $event } })" />
+    <PhoneNav @add="gate?.pick()" />
   </main>
 </template>
 
 <style scoped>
-.set { min-height: 100dvh; background: var(--table-light), var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) 60px; }
+.set { min-height: 100dvh; background: var(--table-light), var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) calc(60px + var(--nav)); }
 h1 { margin: 32px 0 8px; } section:not(.tray) { max-width: 640px; padding: 24px 0; border-top: 1px solid var(--rule); } h1 + section:not(.tray) { border: 0; }
 h2 { font: var(--text-heading); letter-spacing: 0; } section:not(.tray) p { margin: 6px 0 16px; overflow-wrap: anywhere; }
 .lines { list-style: none; padding: 0; } .lines li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); } .lines span { overflow-wrap: anywhere; } .lines small { display: block; font: var(--text-small); color: var(--ink-soft); } h3 { font: var(--text-label); margin-top: 20px; }

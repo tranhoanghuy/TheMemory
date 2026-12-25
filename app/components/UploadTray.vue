@@ -55,7 +55,7 @@ const status = (j: Job) => ({
 </template>
 
 <style scoped>
-.tray { position: fixed; right: max(var(--gutter), env(safe-area-inset-right)); bottom: calc(84px + env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 24px)); max-height: min(560px, calc(100dvh - 180px)); display: flex; flex-direction: column; background: var(--film); color: #F4EDE6; z-index: var(--z-sheet); box-shadow: var(--lift-2); }
+.tray { position: fixed; right: max(var(--gutter), env(safe-area-inset-right)); bottom: calc(84px + var(--nav) + env(safe-area-inset-bottom)); width: min(440px, calc(100vw - 24px)); max-height: min(560px, calc(100dvh - 180px)); display: flex; flex-direction: column; background: var(--film); color: #F4EDE6; z-index: var(--z-sheet); box-shadow: var(--lift-2); }
 header .btn { flex: none; } header { display: flex; gap: 12px; align-items: center; justify-content: space-between; padding: 10px 10px 10px 16px; }
 h2 { font: var(--text-label); letter-spacing: 0; font-variant-numeric: tabular-nums; }
 .btn { background: none; color: inherit; border-color: #8d8078; padding: 0 12px; } .btn:active { background: #2c2521; }

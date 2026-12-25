@@ -13,6 +13,9 @@
 
 @layer base {
   html, body { height: 100%; }
+  /* Chỗ của thanh điều hướng dưới, để các thanh khác nằm trên nó */
+  :root { --nav: 0px; }
+  @media (max-width: 760px) { :root:has(.phone-nav) { --nav: 56px; } .desk-only { display: none !important; } }
   body { background: var(--glass); color: var(--ink); font: var(--text-body); -webkit-tap-highlight-color: transparent; }
   h1, h2 { font: var(--text-title); font-stretch: var(--wdth-title); letter-spacing: -.01em; }
   :focus-visible { outline: 0; box-shadow: var(--focus); }

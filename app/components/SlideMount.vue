@@ -9,8 +9,8 @@ const win = computed(() => windowOf(props.item.w, props.item.h))
       <img v-if="!bare" :src="sharp ? item.hi : item.sm" alt="" crossorigin="anonymous" draggable="false" decoding="async">
     </span>
     <svg v-if="item.favorite" class="fav" viewBox="0 0 100 100"><path d="M22 14C44 6 80 8 90 22 97 42 95 72 86 86 62 95 24 94 12 82 4 60 6 30 26 10" /></svg>
-    <span class="no">{{ item.no }}</span>
-    <span class="tiny">{{ caption(item) }}</span>
+    <span class="no" :data-text="item.no" />
+    <span class="tiny" :data-text="caption(item)" />
   </span>
 </template>
 
@@ -26,6 +26,7 @@ const win = computed(() => windowOf(props.item.w, props.item.h))
 .fav { position: absolute; inset: 7%; width: 86%; height: 86%; } .fav path { fill: none; stroke: var(--wax); stroke-width: 1.6; stroke-linecap: round; }
 .win img { display: block; width: 100%; height: 100%; object-fit: cover; }
 /* Chữ in li ti như khung slide thật: phải soi mới đọc được */
+[data-text]::before { content: attr(data-text); }
 .no, .tiny { position: absolute; line-height: 1; font-family: var(--font-ui); }
 .no { top: calc(3.3 * var(--mm)); right: calc(4 * var(--mm)); font-size: calc(2.4 * var(--mm)); font-weight: 600; }
 .tiny { bottom: calc(3.3 * var(--mm)); left: calc(4 * var(--mm)); font-size: calc(1.7 * var(--mm)); font-weight: 500; white-space: nowrap; }

@@ -107,10 +107,10 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
 .hud { transition: opacity 120ms linear; } .hud.away { opacity: 0; }
 .top { top: calc(16px + env(safe-area-inset-top)); } .top .light { margin-left: auto; }
 .days { top: calc(72px + env(safe-area-inset-top)); } @media (max-width: 760px) { .days { top: calc(66px + env(safe-area-inset-top)); } }
-.bottom { bottom: calc(20px + env(safe-area-inset-bottom)); }
+.bottom { bottom: calc(20px + var(--nav) + env(safe-area-inset-bottom)); }
 .zoom { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .zoom output { font: var(--text-label); min-width: 3.4em; text-align: center; font-variant-numeric: tabular-nums; background: var(--glass); padding: 4px 0; }
-.hint { position: absolute; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: var(--z-nav); background: var(--ink); color: var(--glass); font: var(--text-label); padding: 10px 16px; border-radius: var(--radius-control); pointer-events: none; width: max-content; max-width: calc(100% - 32px); text-align: center; }
+.hint { position: absolute; left: 50%; bottom: calc(84px + var(--nav) + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: var(--z-nav); background: var(--ink); color: var(--glass); font: var(--text-label); padding: 10px 16px; border-radius: var(--radius-control); pointer-events: none; width: max-content; max-width: calc(100% - 32px); text-align: center; }
 /* Điện thoại đã có chụm để zoom, chỉ cần nút Vừa bàn */
 @media (max-width: 760px) { .zoom > :not(:last-child) { display: none; } .hud { padding-inline: 12px; } .hud .btn { padding: 0 12px; } }
 /* Điện thoại: hàng trên dành cho việc chính, công tắc đèn nằm trong Cài đặt */

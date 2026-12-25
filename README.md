@@ -70,6 +70,7 @@ node tests/video.mjs                                     # thêm và phát video
 node --env-file=.env.local tests/thu.mjs                   # thư hẹn ngày
 node --env-file=.env.local tests/them.mjs                  # Takeout, chia sẻ, tải kho, sao lưu, ngoại tuyến
 URL=http://localhost:4311/demo node tests/e2e.mjs        # bàn sáng và kính lúp
+node --env-file=.env.local tests/soat.mjs                  # soát tốc độ với 20.000 ảnh giả và khả năng tiếp cận, chạy riêng
 ```
 
 ## Nguồn

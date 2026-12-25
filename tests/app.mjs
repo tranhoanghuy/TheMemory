@@ -76,7 +76,7 @@ await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeo
 await btn(p, 'Viết ghi chú').click(); await p.getByLabel('Viết gì đó cho tấm này').fill('Mưa cả ngày, mà chẳng ai muốn về.'); await shot(p, 'note-form'); await btn(p, 'Lưu ghi chú').click()
 await p.locator('.viewer .note p').waitFor(); ok('lưu ghi chú', (await p.locator('.viewer .note').first().innerText()).includes('Mưa cả ngày')); await p.waitForTimeout(300); await shot(p, 'noted')
 await btn(p, 'Sửa ngày, nơi chụp').click(); await p.locator('#place').fill('Đồi Vọng Cảnh'); await p.locator('#alt').fill('Sông Hương nhìn từ trên đồi'); await shot(p, 'edit-form'); await btn(p, 'Lưu ngày, nơi chụp').click()
-await p.waitForTimeout(500); ok('sửa nơi chụp', (await p.locator('.viewer .info').innerText()).includes('Đồi Vọng Cảnh'))
+ok('sửa nơi chụp', await p.locator('.viewer .info').getByText('Đồi Vọng Cảnh').waitFor({ timeout: 5000 }).then(() => true, () => false))
 await btn(p, 'Sửa ngày, nơi chụp').click(); await btn(p, 'Xóa tấm này').click(); await p.getByText('Đã xóa tấm này').waitFor(); await p.waitForTimeout(1800); await shot(p, 'undo')
 ok('xóa thì rời bàn', await p.locator('.world .slide').count() === count - 1 && await p.locator('dialog[open]').count() === 0)
 await p.getByRole('button', { name: /Hoàn tác/ }).click(); await p.waitForTimeout(1600); ok('hoàn tác', await p.locator('.world .slide').count() === count)

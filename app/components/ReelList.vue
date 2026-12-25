@@ -22,7 +22,7 @@ defineEmits<{ open: [id: string] }>()
 </template>
 
 <style scoped>
-.list { position: absolute; inset: 0; overflow-y: auto; padding: calc(88px + env(safe-area-inset-top)) var(--gutter) calc(110px + env(safe-area-inset-bottom)); background: var(--table-light), var(--glass); }
+.list { position: absolute; inset: 0; overflow-y: auto; padding: calc(88px + env(safe-area-inset-top)) var(--gutter) calc(110px + var(--nav) + env(safe-area-inset-bottom)); background: var(--table-light), var(--glass); }
 header { margin-bottom: var(--s-6); } header p, li p { color: var(--ink-soft); }
 li { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: var(--s-5); margin-bottom: var(--s-6); align-items: start; max-width: 1180px; }
 button { display: block; width: 100%; padding: 0; border: 0; background-size: cover; cursor: pointer; justify-self: start; box-shadow: var(--lift-0); }

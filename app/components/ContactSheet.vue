@@ -30,11 +30,11 @@ function key(e: KeyboardEvent, i: number) {
   <ul class="cut" :style="{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }">
     <li v-for="(m, i) in items" :key="m.id">
       <button
-        type="button" class="tile" :data-id="m.id" :aria-pressed="picking ? picked.has(m.id) : undefined" :aria-label="`${altOf(m)}. ${caption(m)}${m.favorite ? ', yêu thích' : ''}`" :class="{ on: picked.has(m.id) }"
+        type="button" class="tile" :data-id="m.id" :aria-pressed="picking ? picked.has(m.id) : undefined" :aria-label="`Tấm ${m.no}. ${altOf(m)}. ${caption(m)}${m.favorite ? ', yêu thích' : ''}${m.notes.length ? ', có ghi chú' : ''}${notes?.[m.id] ? `, ${notes[m.id]}` : ''}`" :class="{ on: picked.has(m.id) }"
         @pointerdown="down($event, m.id)" @pointerup="cancel" @pointercancel="cancel" @pointermove="$event.pointerType === 'touch' && Math.abs($event.movementY) > 3 && cancel()" @contextmenu="picking && $event.preventDefault()" @click="click($event, m.id)" @keydown="key($event, i)"
       >
         <span class="shot" :style="{ visibility: hidden === m.id ? 'hidden' : undefined }"><img :src="m.sm" alt="" loading="lazy" decoding="async" crossorigin="anonymous" draggable="false"></span>
-        <span class="code"><b>{{ m.no }}</b><span>{{ label(m, i) }}</span><i v-if="m.notes.length" title="Có ghi chú" /></span>
+        <span class="code"><b :data-text="m.no" /><span :data-text="label(m, i)" /><i v-if="m.notes.length" title="Có ghi chú" /></span>
         <span v-if="picking" class="tick" :class="{ yes: picked.has(m.id) }" aria-hidden="true"><svg v-if="picked.has(m.id)" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5" /></svg></span>
         <svg v-if="m.favorite" class="wax" viewBox="0 0 100 70" preserveAspectRatio="none" aria-hidden="true"><path d="M9 12C30 3 78 3 92 11 97 28 96 50 90 61 66 68 28 67 9 60 3 44 4 22 13 9" /></svg>
       </button>
@@ -49,6 +49,7 @@ function key(e: KeyboardEvent, i: number) {
 /* Giữ đúng tỉ lệ ảnh: phần thừa là nền phim đen, như bản in tiếp xúc thật */
 .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .code { position: absolute; left: 5px; right: 5px; bottom: 3px; display: flex; gap: 6px; align-items: center; font: var(--text-code); font-size: .6875rem; line-height: 14px; font-variant-numeric: tabular-nums; }
+[data-text]::before { content: attr(data-text); }
 .code b { font-weight: 500; } .code span { font-weight: 700; color: #F4EDE6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .code i { margin-left: auto; width: 14px; height: 4px; border-radius: 2px; background: #F2CD6B; transform: rotate(-8deg); }
 .tile:focus-visible { box-shadow: 0 0 0 2px #fff, 0 0 0 5px var(--ink); z-index: 1; }

@@ -24,13 +24,13 @@ const items = computed<Slide[]>(() => data.value?.items.map((m, i) => ({ ...m, n
 const names = computed(() => [0, 1].map(s => me.value?.people?.find(p => p.slot === s)?.name ?? 'Người ấy'))
 const more = computed(() => !!data.value && !data.value.picked && data.value.total > data.value.items.length)
 const last = computed(() => !!data.value && data.value.from + data.value.items.length >= data.value.total)
-const reasons = { pinned: 'Cuộn đang ghim', this_day: 'Ngày này năm trước', latest: '', chosen: '' }
+const reasons = { pinned: 'cuộn đang ghim', this_day: 'ngày này năm trước', latest: '', chosen: '' }
 const subtitle = computed(() => {
   const d = data.value
   if (!d?.reel) return ''
   const when = d.day ? longDate(d.day) : d.reel.kind === 'undated' ? '' : dateRange(d.reel.first, d.reel.last)
   const what = d.picked ? `bày ${d.items.length} trong ${d.total} tấm` : more.value ? `tấm ${d.from + 1} đến ${d.from + d.items.length} trên ${d.total}` : d.day ? `${d.total} tấm` : countOf(d.reel)
-  return [reasons[d.reason], when, what].filter(Boolean).join(', ')
+  return [when, what, reasons[d.reason]].filter(Boolean).join(', ')
 })
 const go = (q: Record<string, string | undefined>) => router.push({ query: q })
 const nextBatch = () => go({ ...route.query as Record<string, string>, cuon: reel.value!.id, tu: last.value ? undefined : String(data.value!.from + data.value!.items.length) })
@@ -49,6 +49,11 @@ function saved(m: Memory) {
 }
 async function like(m: Slide) {
   try { saved(await $fetch<Memory>(`/api/memories/${m.id}`, { method: 'PATCH', body: { favorite: !m.favorite } })) }
+  catch (e) { notice.value?.show(say(e)) }
+}
+async function forget(id: string) {
+  const set = (recall: boolean) => $fetch(`/api/memories/${id}`, { method: 'PATCH', body: { recall } })
+  try { await set(false); notice.value?.show('Sẽ không gợi lại tấm này nữa', () => void set(true).catch(e => notice.value?.show(say(e)))) }
   catch (e) { notice.value?.show(say(e)) }
 }
 async function remove(m: Slide) {
@@ -80,10 +85,10 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     >
       <template #top>
         <button v-if="reel" type="button" class="btn" @click="drawer?.open()">Đổi cuộn</button>
-        <NuxtLink v-if="reel" to="/kho" class="btn">Kho phim</NuxtLink>
-        <NuxtLink to="/thu" class="btn" :class="{ wide: reel }">Thư</NuxtLink>
-        <button v-if="reel" type="button" class="btn main add" @click="gate?.pick()">Thêm ảnh</button>
-        <NuxtLink to="/settings" class="btn" :class="{ wide: reel }">Cài đặt</NuxtLink>
+        <NuxtLink v-if="reel" to="/kho" class="btn desk-only">Kho phim</NuxtLink>
+        <NuxtLink to="/thu" class="btn desk-only">Thư</NuxtLink>
+        <button v-if="reel" type="button" class="btn main desk-only" @click="gate?.pick()">Thêm ảnh</button>
+        <NuxtLink to="/settings" class="btn cog">Cài đặt</NuxtLink>
       </template>
       <template v-if="data && data.days.length > 1" #days>
         <DayStrip :days="data.days" :current="data.day" :total="reel!.total" @pick="go({ cuon: reel!.id, ngay: $event ?? undefined })" />
@@ -108,6 +113,8 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     <UploadTray @see="see" />
     <ReelDrawer ref="drawer" :current="reel" @pick="go({ cuon: $event })" @changed="refresh()" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
+    <RecallCard v-if="!route.query.cuon && !jobs.length" :names="names" :today="today()" @see="go({ cuon: $event })" @hidden="forget" />
+    <PhoneNav @add="gate?.pick()" />
     <UndoNotice ref="notice" />
   </div>
 </template>
@@ -119,5 +126,5 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
 .empty strong { position: absolute; left: 0; right: 0; bottom: calc(3.6 * var(--mm)); font: var(--text-label); font-size: clamp(.9375rem, calc(2.6 * var(--mm)), 1.25rem); font-variant-numeric: tabular-nums; }
 .ask { text-align: center; max-width: 34ch; } .ask p { margin-top: 14px; color: var(--ink-soft); }
 .lost { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: var(--gutter); background: var(--table-light), var(--glass); }
-@media (max-width: 760px) { .wide { display: none; } .add { margin-left: auto; } }
+@media (max-width: 760px) { .cog { margin-left: auto; } }
 </style>

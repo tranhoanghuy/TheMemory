@@ -11,7 +11,7 @@ const short = (d: string) => `${Number(d.slice(8, 10))}/${Number(d.slice(5, 7))}
   <nav class="strip" aria-label="Các ngày trong chuyến">
     <button type="button" :aria-current="current === null" @click="$emit('pick', null)"><b>Cả chuyến</b><span>{{ total }} tấm</span></button>
     <template v-for="(d, i) in days" :key="d.day ?? 'x'">
-      <button v-if="d.day" type="button" :aria-current="current === d.day" :aria-label="`Ngày ${i + 1}, ${longDate(d.day)}, ${d.total} tấm`" @click="$emit('pick', d.day)"><b>Ngày {{ i + 1 }}</b><span>{{ short(d.day) }}, {{ d.total }} tấm</span></button>
+      <button v-if="d.day" type="button" :aria-current="current === d.day" @click="$emit('pick', d.day)"><b>Ngày {{ i + 1 }}</b><span>{{ short(d.day) }}, {{ d.total }} tấm</span></button>
     </template>
   </nav>
 </template>
