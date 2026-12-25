@@ -85,7 +85,7 @@ async function read(l: LetterInfo) {
   trouble.value = ''
   try { letter.value = await $fetch<Letter>(`/api/letters/${l.id}`)
     if (!l.opened && !matchMedia('(prefers-reduced-motion: reduce)').matches) unseal.value = 'shut' // chỉ lần đầu mới gỡ băng
-    page.value?.open(); void refresh()
+    page.value?.open(); void refresh(); void refreshMe()
     if (unseal.value) requestAnimationFrame(() => { if (unseal.value) unseal.value = 'open' })
   }
   catch (e) { trouble.value = say(e) }

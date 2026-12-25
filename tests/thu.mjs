@@ -52,10 +52,14 @@ ok('chưa có tệp thì không niêm phong được', (await call(p, 'POST', `/
 const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }); await admin.from('letters').update({ opens_on: day(0) }).in('id', ids)
 ok('người ngoài không đọc được thư đã tới ngày', (await Promise.all(ids.map(id => call(x, 'GET', `/api/letters/${id}`)))).every(r => r.status === 404) && (await call(x, 'GET', '/api/letters')).data.items.length === 0)
 const mine = async (c, id) => (await call(c, 'GET', '/api/letters')).data.items.find(l => l.id === id).opened
+const due = async c => (await call(c, 'GET', '/api/me')).data.letters
+ok('đếm đúng số thư chưa mở của từng người, người ngoài là 0', await due(p) === 3 && await due(q) === 3 && await due(x) === 0, [await due(p), await due(q), await due(x)])
 // Người viết mở cả ba lá trước: người nhận vẫn còn nguyên
 for (const id of ids) await call(p, 'GET', `/api/letters/${id}`)
 ok('mỗi người có lần mở riêng', await mine(p, ids[0]) === true && await mine(q, ids[0]) === false)
+ok('mở rồi thì không còn bị đếm', await due(p) === 0 && await due(q) === 3)
 ok('không đọc thẳng được ai đã mở thư', !!(await direct.from('letter_views').select('*')).error)
+await q.goto(U); await q.waitForLoadState('networkidle'); await shot(q, 'm-ban-thu'); const tab = q.locator('.phone-nav a[href="/thu"]'); ok('điện thoại báo có thư tới ngày, đọc được bằng trình đọc màn hình', /Thư.*3 lá.*mở được/s.test(await tab.innerText()), await tab.innerText().catch(e => e.message))
 await p.goto(U); await p.waitForLoadState('networkidle'); ok('đã mở hết thì không báo nữa', (await p.locator('a[href="/thu"]').first().innerText()).trim() === 'Thư')
 await q.goto(`${U}/thu`); await q.waitForLoadState('networkidle'); await shot(q, 'm-thu'); ok('người nhận vẫn thấy Mở được rồi', await q.getByRole('heading', { name: 'Mở được rồi' }).count() === 1 && await btn(q, 'Mở thư').count() === 3)
 ok('không tràn ngang', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
@@ -66,6 +70,9 @@ for (const tag of ['audio', 'video']) {
   await btn(q, 'Mở thư').first().tap(); const m = q.locator('dialog[open] audio, dialog[open] video'); await m.waitFor()
   ok(`thư ${tag} phát được`, await m.evaluate(async (e) => { e.muted = true; await e.play(); await new Promise(r => setTimeout(r, 700)); return e.currentTime > 0.2 }).catch(e => e.message) === true); await btn(q, 'Đóng').tap(); await q.waitForTimeout(400)
 }
+ok('mở hết thì lời báo tự mất, không cần tải lại', await due(q) === 0 && (await tab.innerText()).trim() === 'Thư', await tab.innerText())
 await q.locator('.read button').first().tap(); await q.locator('dialog[open] .letter').waitFor(); ok('mở lại lần sau thì không gỡ băng nữa', await q.locator('.letter.unseal').count() === 0); await btn(q, 'Đóng').tap()
+// Thư chưa tới ngày thì không hé lộ gì
+await admin.from('letters').update({ opens_on: day(1) }).eq('id', ids[0]); await admin.from('letter_views').delete().eq('letter_id', ids[0]); ok('thư chưa tới ngày không bị đếm', await due(q) === 0)
 
 await browser.close(); console.log(bad ? `${bad} mục hỏng` : 'Tất cả đạt'); process.exitCode = bad ? 1 : 0

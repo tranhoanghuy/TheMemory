@@ -16,7 +16,11 @@ export interface Memory {
   credit?: { author: string, url: string } | null
 }
 export interface Person { slot: 0 | 1, name: string }
-export interface Me { signedIn: boolean, email?: string, suggestedName?: string, slot?: 0 | 1, people?: Person[] }
+export interface Me {
+  signedIn: boolean, email?: string, suggestedName?: string, slot?: 0 | 1, people?: Person[]
+  /** Số thư đã tới ngày mà mình chưa mở */
+  letters?: number
+}
 export interface ReelInfo { id: string, kind: 'auto' | 'undated', title: string | null, pinned: boolean, total: number, videos: number, first: string | null, last: string | null, place: string | null, cover?: string }
 export type ReelReason = 'pinned' | 'this_day' | 'latest' | 'chosen'
 export interface ReelDay { day: string | null, total: number }
