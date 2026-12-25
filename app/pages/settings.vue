@@ -16,7 +16,7 @@ function setSound() {
   sound('glass')
 }
 const api = useApi(), asker = useTemplateRef<InstanceType<typeof AskDialog>>('asker')
-const { data: use, error: useBad, refresh: reuse } = await useAsyncData('usage', () => api<Usage>('/api/export')), { data: links, error: linksBad, refresh: relink } = await useAsyncData('shares', () => api<ShareInfo[]>('/api/shares'))
+const { data: use, error: useBad, refresh: reuse } = useAsyncData('usage', () => api<Usage>('/api/export'), { lazy: true, server: false }), { data: links, error: linksBad, refresh: relink } = await useAsyncData('shares', () => api<ShareInfo[]>('/api/shares'))
 const full = computed(() => use.value ? (use.value.photo + use.value.video) / use.value.limit : 0), trouble = ref('')
 watch(up.active, (n) => { if (!n) void reuse() })
 async function revoke(id: string) { trouble.value = ''; try { await $fetch(`/api/shares/${id}`, { method: 'DELETE' }) } catch (e) { trouble.value = say(e) } await relink() }
@@ -58,7 +58,8 @@ async function out() {
       <div class="row"><button type="button" class="btn main" @click="gate?.pick()">Chọn tệp ZIP</button><button type="button" class="btn" @click="gate?.pickFolder()">Chọn thư mục</button></div>
     </section>
     <section v-if="useBad"><h2>Dung lượng</h2><p role="alert">Chưa đọc được dung lượng. {{ say(useBad) }}</p><button type="button" class="btn" @click="reuse()">Tải lại</button></section>
-    <section v-else-if="use">
+    <section v-else-if="!use"><h2>Dung lượng</h2><p role="status">Đang tính dung lượng.</p></section>
+    <section v-else>
       <h2>Dung lượng</h2>
       <p>Bản gốc đang chiếm {{ sizeText(use.photo + use.video) }} trong {{ sizeText(use.limit) }}: ảnh {{ sizeText(use.photo) }}, video {{ sizeText(use.video) }}.</p>
       <div class="bar" role="img" :aria-label="`Đã dùng ${Math.round(full * 100)}%`"><i :style="{ width: `${Math.min(100, use.photo / use.limit * 100)}%` }" /><i class="v" :style="{ width: `${Math.min(100, use.video / use.limit * 100)}%` }" /></div>
