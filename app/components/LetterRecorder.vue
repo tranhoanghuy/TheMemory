@@ -58,7 +58,7 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
 </template>
 
 <style scoped>
-.rec { min-height: 168px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 14px; padding: 16px; background: var(--glass-dim); }
+.rec { min-height: 168px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 14px; padding: 16px; background: var(--glass-dim); }
 .view { width: 100%; max-height: 52dvh; background: #15110F; } .mirror { transform: scaleX(-1); } audio { width: 100%; }
 /* Nút dừng nằm trên hình, hình cao mấy cũng không đẩy nó xuống dưới thanh điều hướng */
 .now { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; width: 100%; }

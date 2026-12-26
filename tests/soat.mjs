@@ -77,14 +77,14 @@ await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 }); await cdp.send('N
 
 /* Ngày này năm xưa: ẩn rồi thì không gợi lại */
 const now = new Intl.DateTimeFormat('sv-SE').format(new Date()), first = (await call('GET', `/api/recall?today=${now}`)).data
-await q.goto(U); await q.getByRole('button', { name: 'Xem lại tấm này' }).waitFor(); await q.waitForTimeout(600); if (OUT) await q.screenshot({ path: `${OUT}/m-xua.png` }); await q.getByRole('button', { name: 'Xem lại tấm này' }).tap(); await q.waitForTimeout(500); if (OUT) await q.screenshot({ path: `${OUT}/m-xua-mo.png` }); await q.getByRole('button', { name: 'Đừng gợi lại tấm này' }).tap(); await q.getByText('Sẽ không gợi lại').waitFor()
+await q.goto(U); await q.getByRole('button', { name: 'Xem lại tấm này' }).waitFor(); await q.waitForTimeout(600); if (OUT) await q.screenshot({ path: `${OUT}/m-xua.png` }); await q.getByRole('button', { name: 'Xem lại tấm này' }).tap(); await q.waitForTimeout(500); if (OUT) await q.screenshot({ path: `${OUT}/m-xua-mo.png` }); await q.getByRole('button', { name: 'Không muốn được gợi lại' }).tap(); await q.getByRole('button', { name: 'Đừng gợi lại tấm này' }).tap(); await q.getByText('Sẽ không gợi lại').waitFor()
 ok('ẩn khỏi Ngày này năm xưa', first.years === 3 && (await call('GET', `/api/recall?today=${now}`)).data?.memory.id !== first.memory.id); await Promise.all([q.waitForResponse(r => r.request().method() === 'PATCH'), q.getByRole('button', { name: /Hoàn tác/ }).tap()]); ok('hoàn tác thì gợi lại', (await call('GET', `/api/recall?today=${now}`)).data?.memory.id === first.memory.id)
 await q.reload(); await q.waitForLoadState('networkidle'); await q.waitForTimeout(500); ok('mỗi ngày chỉ gợi một lần', await q.locator('.recall').count() === 0)
 if (OUT) { await q.screenshot({ path: `${OUT}/m-ban.png` }); await q.goto(`${U}/kho`); await q.waitForLoadState('networkidle'); await q.waitForTimeout(500); await q.screenshot({ path: `${OUT}/m-kho.png` }) }
 
 /* API hỏng thì nói rõ và cho tải lại, không giả vờ là trống */
 await q.goto(U); await q.waitForLoadState('networkidle'); await q.route(/\/api\/(export|shares)$/, r => r.fulfill({ status: 500, json: {} }))
-await q.getByRole('button', { name: 'Tùy chọn' }).tap(); await q.getByRole('link', { name: 'Cài đặt' }).tap(); await q.getByText('Chưa đọc được dung lượng').waitFor({ timeout: 8000 }).catch(() => {})
+await q.getByRole('link', { name: 'Cài đặt' }).tap(); await q.getByText('Chưa đọc được dung lượng').waitFor({ timeout: 8000 }).catch(() => {})
 const retry = q.getByRole('button', { name: 'Tải lại' }), broken = await retry.count(), lied = await q.getByText('Chưa có link nào').count(); if (OUT) await q.screenshot({ path: `${OUT}/m-loi.png`, fullPage: true })
 await q.unroute(/\/api\/(export|shares)$/); if (broken === 2) { await retry.first().tap(); for (let i = 0; i < 40 && await retry.count() !== 1; i++) await q.waitForTimeout(100) }
 ok('Cài đặt báo lỗi và tải lại được khi API hỏng', broken === 2 && !lied && await retry.count() === 1, [broken, lied, await retry.count()])

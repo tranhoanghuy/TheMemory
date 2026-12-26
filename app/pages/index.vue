@@ -109,12 +109,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     >
       <template #top>
         <button v-if="reel" type="button" class="btn" @click="drawer?.open()">Đổi cuộn</button>
-        <NuxtLink v-if="reel" to="/kho" class="btn desk-only">Kho phim</NuxtLink>
-        <NuxtLink to="/thu" class="btn desk-only"><span>Thư<LetterDue /></span></NuxtLink>
-        <button v-if="reel" type="button" class="btn main desk-only" @click="gate?.pick()">Thêm ảnh</button>
-        <NuxtLink to="/settings" class="btn cog" :class="{ 'desk-only': reel }">Cài đặt</NuxtLink>
       </template>
-      <template #more><NuxtLink to="/settings" class="btn">Cài đặt</NuxtLink></template>
       <template v-if="(data && data.days.length > 1) || rolls.length" #days>
         <RollBar v-if="rolls.length" :rolls="rolls" :names="names" :me="me?.slot" :today="today()" @see="reveal" />
         <DayStrip v-if="data && data.days.length > 1" :days="data.days" :current="day" :total="reel!.total" @pick="go({ cuon: reel!.id, ngay: $event ?? undefined })" />
@@ -145,7 +140,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
     <RecallCard v-if="!route.query.cuon && !jobs.length" :names="names" :today="today()" @see="go({ cuon: $event })" @hidden="forget" @hidden-reel="forgetReel" />
     <ShareSheet ref="shareSheet" />
-    <PhoneNav @add="gate?.pick()" />
+    <MainNav :calm="!reel" @add="gate?.pick()" />
     <UndoNotice ref="notice" />
   </div>
 </template>
@@ -158,5 +153,4 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
 .ask { text-align: center; max-width: 34ch; } .ask p { margin-top: 14px; color: var(--ink-soft); } .ask .together { margin: 0 0 14px; }
 .wait span { position: fixed; left: 50%; top: 46%; transform: translateX(-50%); z-index: var(--z-nav); padding: 10px 16px; background: var(--ink); color: var(--glass); font: var(--text-label); border-radius: var(--radius-control); animation: late 1ms 300ms backwards; } @keyframes late { from { visibility: hidden; } }
 .lost { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 14px; padding: var(--gutter); background: var(--table-light), var(--glass); }
-@media (max-width: 760px) { .cog { margin-left: auto; } }
 </style>

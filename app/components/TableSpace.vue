@@ -75,7 +75,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
 </script>
 
 <template>
-  <main class="fixed inset-0 overflow-clip">
+  <main class="space fixed inset-0 overflow-clip">
     <LightTable
       v-if="items.length && mode === 'table'" ref="table" :store-key="storeKey" :phone="phone" :inset="inset" :items="items" :title="title" :subtitle="subtitle" :together="together"
       :hidden="lifted" :arranging="arranging" :theme="theme" :quiet="!!lifted" :waiting="waiting"
@@ -104,7 +104,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
         </div>
       </template>
     </div>
-    <div v-if="arranging" class="hud bottom hand"><button type="button" class="btn" @click="table?.resetSpots()">Trả về chỗ cũ</button><button type="button" class="btn main" @click="arranging = false">Xếp xong</button></div>
+    <div v-if="arranging" class="hud bottom hand"><button type="button" class="btn" @click="table?.resetSpots()">Trả về chỗ cũ</button><button type="button" class="btn" @click="arranging = false">Xếp xong</button></div>
     <SheetDialog v-if="items.length" ref="more" title="Tùy chọn">
       <div class="list-of" @click="more?.close()">
         <slot name="bottom" />
@@ -113,7 +113,6 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
           <button type="button" class="btn" @click="arranging = true">Xếp phim</button>
         </template>
         <button type="button" class="btn" @click="toggleLight">{{ theme === 'dark' ? 'Bật đèn bàn' : 'Vào phòng tối' }}</button>
-        <slot name="more" />
       </div>
     </SheetDialog>
     <PhotoViewer ref="viewer" :items="items" :names="names" :me="me" :origin="origin" @note="emit('note', $event)" @edit="emit('edit', $event)" @like="emit('like', $event)" @share="emit('share', $event)" @remove="emit('remove', $event)" @lifted="lifted = $event; emit('busy', !!$event)" @closed="closed" />
@@ -122,6 +121,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
 </template>
 
 <style scoped>
+.space { top: var(--bar); }
 .hud { position: absolute; left: 0; right: 0; display: flex; align-items: center; gap: 8px; padding: 0 max(var(--gutter), env(safe-area-inset-right)) 0 max(var(--gutter), env(safe-area-inset-left)); z-index: var(--z-nav); pointer-events: none; }
 .hud > * { pointer-events: auto; }
 .hud { transition: opacity 120ms linear; } .hud.away { opacity: 0; }

@@ -32,7 +32,8 @@ function follow() {
   frame = requestAnimationFrame(() => {
     frame = 0
     let a = 0, b = stops.value.length - 1
-    while (a < b) { const m = (a + b + 1) >> 1, top = document.getElementById(`r-${stops.value[m]!.id}`)?.getBoundingClientRect().top ?? Infinity; if (top <= 180) a = m; else b = m - 1 }
+    const line = el.value!.getBoundingClientRect().top + 88
+    while (a < b) { const m = (a + b + 1) >> 1, top = document.getElementById(`r-${stops.value[m]!.id}`)?.getBoundingClientRect().top ?? Infinity; if (top <= line) a = m; else b = m - 1 }
     at.value = a
   })
 }
@@ -52,9 +53,9 @@ onBeforeUnmount(() => { removeEventListener('scroll', follow); ro?.disconnect();
 </template>
 
 <style scoped>
-.when { position: fixed; right: env(safe-area-inset-right); top: calc(92px + env(safe-area-inset-top)); bottom: calc(28px + var(--nav)); width: 44px; z-index: var(--z-lifted); cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
+.when { position: fixed; right: env(safe-area-inset-right); top: calc(92px + max(var(--bar), env(safe-area-inset-top))); bottom: calc(28px + var(--nav)); width: 44px; z-index: var(--z-lifted); cursor: ns-resize; touch-action: none; user-select: none; -webkit-user-select: none; }
 .when:focus-visible { box-shadow: var(--focus); }
-.year { position: absolute; right: 8px; font: var(--text-small); font-size: .75rem; line-height: 1; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.year { position: absolute; right: 0; z-index: 1; margin-top: 5px; padding: 1px 8px 1px 4px; background: var(--glass); font: var(--text-small); font-size: .75rem; line-height: 1; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
 i { position: absolute; right: 0; width: 44px; height: 3px; margin-top: -2px; background: var(--wax); }
 b { position: absolute; right: 48px; top: 50%; transform: translateY(-50%); padding: 8px 12px; background: var(--ink); color: var(--glass); font: var(--text-label); font-style: normal; white-space: nowrap; border-radius: var(--radius-control); opacity: 0; pointer-events: none; }
 .held b, .when:focus-visible b { opacity: 1; } .held { z-index: var(--z-nav); }
