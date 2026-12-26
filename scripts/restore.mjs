@@ -44,6 +44,7 @@ function choose(broken = new Set()) {
   const ready = m => m.status === 'ready', out = {}
   out.couples = d.couples
   const couple = has(out.couples); out.members = d.members.filter(r => couple(r.couple_id))
+  out.plans = d.plans.filter(r => couple(r.couple_id))
   const member = has(out.members, 'user_id'); out.rolls = d.rolls.filter(r => couple(r.couple_id))
   const roll = has(out.rolls)
   // find_text do database tự sinh
@@ -56,6 +57,7 @@ function choose(broken = new Set()) {
   out.letters = d.letters.filter(l => l.sealed_at && couple(l.couple_id) && !broken.has(l.id))
   out.comments = d.comments.filter(r => memory(r.memory_id) && member(r.author))
   out.marks = d.marks.filter(r => memory(r.memory_id) && member(r.author))
+  out.trip_picks = d.trip_picks.filter(r => memory(r.memory_id) && member(r.author))
   const letter = has(out.letters)
   // Bản sao trước khi có letter_views: theo đúng quy tắc của migration, coi như người viết đã mở
   out.letter_views = (old.letter_views ?? d.letters.filter(l => l.opened_at).map(l => ({ letter_id: l.id, user_id: l.author, opened_at: l.opened_at }))).filter(r => letter(r.letter_id) && member(r.user_id))
@@ -84,7 +86,7 @@ await pool(out.memories.filter(m => !broken.has(m.id)), async (m) => {
 })
 
 /* ---------- báo cáo ---------- */
-const NAMES = { couples: 'kho', members: 'người', memories: 'ảnh và video', reels: 'cuộn', notes: 'ghi chú', comments: 'bình luận', marks: 'dấu bút sáp', letters: 'thư', letter_drafts: 'thư nháp', rolls: 'cuộn chờ tráng' }
+const NAMES = { couples: 'kho', members: 'người', memories: 'ảnh và video', reels: 'cuộn', notes: 'ghi chú', comments: 'bình luận', marks: 'dấu bút sáp', plans: 'chuyến đã lên lịch', letters: 'thư', letter_drafts: 'thư nháp', rolls: 'cuộn chờ tráng' }
 console.log(`${write ? 'Nạp' : 'Sẽ nạp'}: ${Object.entries(NAMES).map(([t, n]) => `${out[t].length} ${n}`).join(', ')}.`)
 if (left.length) console.log(`Không nạp: ${left.map(([k, n]) => `${n} ${k}`).join(', ')}.`)
 const films = out.memories.filter(m => redo.has(m.id) && m.kind === 'video').length

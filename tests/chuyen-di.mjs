@@ -50,8 +50,8 @@ await settle(an); await shot(an, 'cd-luoi')
 await an.getByRole('link', { name: /^Đi Huế/ }).click(); await an.waitForURL(`**/chuyen-di/${hue.id}`); await an.waitForLoadState('networkidle')
 
 /* ---------- bên trong ---------- */
-await until(async () => await an.locator('section h2').count() === 3)
-ok('chia đủ 3 ngày', (await an.locator('section h2').allInnerTexts()).map(t => t.slice(0, 6)).join() === 'Ngày 1,Ngày 2,Ngày 3', await an.locator('section h2').allInnerTexts())
+await until(async () => await an.locator('section:not(.picks, .sides, .echo) h2').count() === 3)
+ok('chia đủ 3 ngày', (await an.locator('section:not(.picks, .sides, .echo) h2').allInnerTexts()).map(t => t.slice(0, 6)).join() === 'Ngày 1,Ngày 2,Ngày 3', await an.locator('section:not(.picks, .sides, .echo) h2').allInnerTexts())
 ok('hiện đủ 5 ảnh', await until(async () => await an.locator('.tile').count() === 5)); await settle(an)
 ok('ảnh tải được', await an.locator('.tile img, .cover img').evaluateAll(l => l.every(i => i.complete && i.naturalWidth > 0))); await shot(an, 'cd-mo')
 const ids = await an.locator('.tile').evaluateAll(l => l.map(e => e.dataset.id))

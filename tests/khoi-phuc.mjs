@@ -79,6 +79,7 @@ try {
   const hue = (await an('GET', '/api/reels')).data.find(r => r.first?.startsWith('2024')); await an('PATCH', `/api/reels/${hue.id}`, { title: 'Huế, tháng Ba', pinned: true })
   await an('POST', `/api/memories/${ids[0]}/comments`, { text: 'Nhớ chỗ này không?' }); await binh('POST', `/api/memories/${ids[0]}/comments`, { text: 'Nhớ chứ.' }); await binh('PUT', `/api/memories/${ids[0]}/mark`, { mark: 'star' })
   const inHue = (await an('GET', `/api/memories?reel=${hue.id}`)).data.items.at(-1).id; ok('đặt được bìa trước khi sao lưu', (await an('PATCH', `/api/reels/${hue.id}`, { cover: inHue })).status === 200)
+  await an('POST', '/api/plans', { title: 'Đi Đà Lạt', starts: new Date(Date.now() + 9 * 864e5).toISOString().slice(0, 10), ends: new Date(Date.now() + 12 * 864e5).toISOString().slice(0, 10) }); ok('chọn được tấm của chuyến', (await an('PUT', `/api/reels/${hue.id}/pick`, { memory: ids[3], seen: false })).status === 200)
   await an('POST', '/api/rolls', { ids: held }); await an('PUT', '/api/together', { since: '2023-08-11' }); await an('POST', '/api/shares', { ids: [ids[0]], title: 'Cho mẹ', days: 7 })
   const day = d => new Date(Date.now() + 7 * 3600e3 + d * 864e5).toISOString().slice(0, 10), voice = randomBytes(3000)
   const l1 = (await an('POST', '/api/letters', { kind: 'text', text: 'Thư đã tới ngày', opensOn: day(1) })).data.id, l2 = (await an('POST', '/api/letters', { kind: 'text', text: 'BÍ MẬT CHƯA TỚI NGÀY', opensOn: day(40) })).data.id
@@ -87,7 +88,7 @@ try {
   must(await db.from('letters').update({ opens_on: day(0) }).in('id', [l1, l3])); await an('GET', `/api/letters/${l1}`)
   // Những gì hai người thấy, bỏ link có chữ ký
   const strip = v => JSON.parse(JSON.stringify(v, (k, x) => typeof x === 'string' && x.startsWith('http') ? 'link' : x))
-  const look = async (call) => { const o = {}; for (const path of ['/api/me', '/api/reels', '/api/memories?size=120', `/api/memories/${ids[0]}/comments`, '/api/letters', '/api/rolls']) o[path] = strip((await call('GET', path)).data); o.nam = (await call('GET', '/api/export')).data.years; o.thu = strip((await call('GET', `/api/letters/${l3 && l2}`)).status); return o }
+  const look = async (call) => { const o = {}; for (const path of ['/api/me', '/api/reels', '/api/memories?size=120', `/api/memories/${ids[0]}/comments`, '/api/plans', `/api/reels/${hue.id}/more`, '/api/letters', '/api/rolls']) o[path] = strip((await call('GET', path)).data); o.nam = (await call('GET', '/api/export')).data.years; o.thu = strip((await call('GET', `/api/letters/${l3 && l2}`)).status); return o }
   const before = [await look(an), await look(binh)]
   await A.stop()
   await an('GET', '/api/me').catch(() => {})
