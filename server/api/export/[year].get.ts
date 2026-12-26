@@ -13,13 +13,15 @@ export default defineEventHandler(async (event) => {
   }
   if (!rows.length) throw fail(404, 'not_found')
   const unique = uniquePaths(), nameOf = (u: string) => s.people.find(p => p.userId === u)?.name ?? ''
-  const files: Packed[] = [], notes: unknown[] = []
+  const lost = await lostFiles(rows.map(r => originalKey(s.coupleId, r.id))), missing: string[] = [], files: Packed[] = [], notes: unknown[] = []
   for (const r of rows) {
     const dir = r.taken_at ? `${y}/${r.taken_at.slice(5, 7)}` : y, name = `${r.taken_at ? `${r.taken_at.slice(0, 10)}_` : ''}${safeName(r.file_name)}`
-    const path = unique(dir, name)
-    files.push({ path, size: Number(r.bytes), date: r.taken_at, open: () => getStream(originalKey(s.coupleId, r.id)) })
-    notes.push({ tep: path, ngay: r.taken_at, noi: r.place, trong_anh: r.alt, yeu_thich: r.favorite, nguoi_them: nameOf(r.uploaded_by), cuon: r.reel_items[0]?.reels?.title ?? null, ghi_chu: r.notes.map(n => ({ nguoi_viet: nameOf(n.author), loi: n.body })) })
+    const gone = lost.has(originalKey(s.coupleId, r.id)), path = gone ? null : unique(dir, name)
+    if (!path) missing.push([r.file_name, r.taken_at?.slice(0, 10).split('-').reverse().join('/'), r.place].filter(Boolean).join(', '))
+    else files.push({ path, size: Number(r.bytes), date: r.taken_at, open: () => getStream(originalKey(s.coupleId, r.id)) })
+    notes.push({ tep: path, ...(gone ? { thieu_tep: true, ten_goc: r.file_name } : {}), ngay: r.taken_at, noi: r.place, trong_anh: r.alt, yeu_thich: r.favorite, nguoi_them: nameOf(r.uploaded_by), cuon: r.reel_items[0]?.reels?.title ?? null, ghi_chu: r.notes.map(n => ({ nguoi_viet: nameOf(n.author), loi: n.body })) })
   }
   files.unshift(packText(`${y}/ghi-chu.json`, JSON.stringify(notes, null, 2)))
-  return sendZip(event, `ky-niem-${y}.zip`, files)
+  if (missing.length) files.unshift(lostNote('tấm', missing, `${y}/ghi-chu.json`))
+  return sendZip(event, `ky-niem-${y}${missing.length ? `-thieu-${missing.length}-tam` : ''}.zip`, files)
 })

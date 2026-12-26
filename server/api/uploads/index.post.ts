@@ -15,17 +15,18 @@ export default defineEventHandler(async (event): Promise<UploadTicket | Duplicat
   const old = must(await db.from('memories').select('id, upload_id, part_size').eq('couple_id', s.coupleId).eq('client_key', key).eq('bytes', size).in('status', ['uploading', 'processing']).limit(1))[0]
   if (old) {
     if (!old.upload_id) return { id: old.id, partSize: old.part_size, done: Array.from({ length: Math.ceil(size / old.part_size) }, (_, i) => i + 1) }
-    const parts = await listParts(originalKey(s.coupleId, old.id), old.upload_id).catch(() => null)
+    const parts = await listParts(originalKey(s.coupleId, old.id), old.upload_id).catch((e) => { if (e.status === 404) return null; throw fail(502, 'storage') })
     if (parts) return { id: old.id, partSize: old.part_size, done: parts.map(p => p.n) }
-    ran(await db.from('memories').delete().eq('id', old.id)) // kho đã dọn lượt tải cũ: làm lại từ đầu
+    await discard(s.coupleId, old.id, null) // kho đã dọn lượt tải cũ, hoặc đã ghép xong mà chưa kịp ghi lại: làm lại từ đầu
   }
   const row = must(await db.from('memories').insert({ couple_id: s.coupleId, uploaded_by: s.userId, file_name: name, bytes: size, client_key: key, part_size: PART_SIZE }).select('id').single())
+  let upload: string | null = null
   try {
-    const upload = await startMultipart(originalKey(s.coupleId, row.id), 'application/octet-stream')
+    upload = await startMultipart(originalKey(s.coupleId, row.id), 'application/octet-stream')
     ran(await db.from('memories').update({ upload_id: upload }).eq('id', row.id))
   }
   catch {
-    await db.from('memories').delete().eq('id', row.id)
+    await discard(s.coupleId, row.id, upload)
     throw fail(502, 'storage')
   }
   return { id: row.id, partSize: PART_SIZE, done: [] }

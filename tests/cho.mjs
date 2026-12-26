@@ -38,6 +38,13 @@ await add(p, await pics(3, '2025:07:09')); await btn(p, 'Để sáng mai cùng x
 const top = await p.evaluate(() => { const r = document.querySelector('.roll').getBoundingClientRect(), t = document.querySelector('.world h1').getBoundingClientRect(); return [r.bottom, t.top, r.right] }); ok('dải chờ không đè lên tên cuộn, không tràn', top[0] <= top[1] && top[2] <= 390, top)
 await p.goto(`${U}/kho`); await p.waitForLoadState('networkidle'); ok('kho phim không lộ cuộn chờ', !(await p.locator('.rolls').innerText()).includes('9/7'))
 const admin = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }), id = (await (await p.request.get(`${U}/api/rolls`)).json())[0].id
+{ // Biết mã cũng không sửa được tấm đang chờ; tấm đã mở đi cùng lượt thì vẫn đổi
+  const seen = () => admin.from('memories').select('id, place, place_from').eq('roll_id', id).eq('waiting', true).order('id').then(r => r.data), before = await seen()
+  const open = (await (await q.request.get(`${U}/api/memories`)).json()).items[0].id
+  const place = async ids => (await (await q.request.post(`${U}/api/memories/bulk`, { data: { do: 'place', ids, place: 'Chỗ không được ghi' }, headers: { origin: U } })).json()).count
+  const alone = await place([before[0].id]), mixed = await place([...before.map(m => m.id), open]), after = await seen()
+  ok('sửa nơi chụp bỏ qua tấm đang chờ', before.length === 3 && alone === 0 && mixed === 1 && JSON.stringify(after) === JSON.stringify(before), { alone, mixed, before, after })
+}
 await admin.from('rolls').update({ opens_at: new Date(Date.now() - 6e4).toISOString() }).eq('id', id)
 await p.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' }); await p.goto(U); await p.getByText('Cuộn 3 tấm đã tráng xong').waitFor(); await p.waitForTimeout(500); await shot(p, 'toi-gio')
 await btn(p, 'Mở cuộn phim').tap(); await p.getByRole('heading', { name: '9/7/2025' }).waitFor({ timeout: 5000 }); ok('tới giờ thì mở thẳng; giảm chuyển động thì không diễn', await p.locator('.world .slide').count() === 3)

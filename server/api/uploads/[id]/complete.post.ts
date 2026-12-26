@@ -10,8 +10,8 @@ const Body = z.object({ frames: z.array(z.string().max(600_000).regex(/^[A-Za-z0
 export default defineEventHandler(async (event): Promise<UploadResult> => {
   const { s, row, key } = await myUpload(event), db = adminDb(), b = await readValidatedBody(event, v => Body.safeParse(v ?? {}))
   if (!b.success) throw fail(422, 'bad_form')
-  const patch = async (v: Record<string, unknown>) => db.from('memories').update(v).eq('id', row.id).select('id').single()
-  const drop = async () => { await deleteObject(key); await db.from('memories').delete().eq('id', row.id) }
+  const patch = async (v: Record<string, unknown>) => db.from('memories').update(v).eq('id', row.id).neq('status', 'failed').select('id').maybeSingle() // bị hủy giữa chừng thì không sửa gì, must() trả 404
+  const drop = () => discard(s.coupleId, row.id, null)
 
   if (row.status !== 'ready') {
     if (row.upload_id) {
@@ -51,7 +51,7 @@ export default defineEventHandler(async (event): Promise<UploadResult> => {
       taken_at: meta.takenAt, taken_from: meta.takenAt ? 'exif' : null, lat: meta.lat, lng: meta.lng, place, place_from: place ? 'gps' : null })
     if (saved.error?.code === '23505') {
       const twin = await db.from('memories').select('id').eq('couple_id', s.coupleId).eq('sha256', pic.sha256).eq('status', 'ready').is('deleted_at', null).maybeSingle()
-      await Promise.all([drop(), deleteObject(hi), deleteObject(sm)])
+      await drop()
       return { duplicateOf: twin.data?.id ?? row.id }
     }
     must(saved)

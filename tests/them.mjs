@@ -1,11 +1,11 @@
 // Takeout, chia sẻ, tải toàn bộ kho, ngoại tuyến. Sao lưu và khôi phục nằm ở khoi-phuc.mjs. Cần bản build ở 4311. Chạy: node --env-file=.env.local tests/them.mjs [thư mục ảnh chụp]
-import { execFileSync, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from 'playwright-core'
 import sharp from 'sharp'
+import { makeZip, zipOk, zipRead } from './zip-cli.mjs'
 
 const U = process.env.URL ?? 'http://localhost:4311', OUT = process.argv[2], tmp = mkdtempSync(join(tmpdir(), 'them-'))
 const browser = await chromium.launch({ channel: process.platform === 'win32' ? 'msedge' : 'chrome' })
@@ -26,7 +26,7 @@ for (let i = 1; i <= 4; i++) writeFileSync(join(A, `IMG_${i}.jpg`), await pic(i)
 writeFileSync(join(A, 'IMG_1(1).jpg'), await pic(9)); writeFileSync(join(A, 'metadata.html'), 'x'); writeFileSync(join(A, 'hong.jpg'), 'không phải ảnh')
 for (let i = 1; i <= 3; i++) writeFileSync(join(A, `IMG_${i}.jpg.supplemental-metadata.json`), side(`2019-07-0${i}T18:30:00Z`, 16.4637, 107.5909))
 writeFileSync(join(A, 'IMG_1.jpg.supplemental-metadata(1).json'), side('2021-02-10T05:00:00Z', 11.9404, 108.4583)); writeFileSync(join(B, 'IMG_4.jpg.json'), side('2019-07-02T05:00:00Z', 16.4637, 107.5909))
-for (const d of ['a', 'b']) execFileSync('zip', ['-qr', `../${d}.zip`, 'Takeout'], { cwd: join(tmp, d) })
+for (const d of ['a', 'b']) makeZip(join(tmp, `${d}.zip`), join(tmp, d), ['Takeout'])
 writeFileSync(join(tmp, 'cut.zip'), readFileSync(join(tmp, 'a.zip')).subarray(0, 3000))
 
 const zips = ['a.zip', 'b.zip'].map(f => join(tmp, f)), file = p.locator('input[type=file]').first()
@@ -40,7 +40,7 @@ await btn(p, 'Dọn khay').click(); await file.setInputFiles(zips); await p.getB
 
 /* Tạm dừng */
 const many = join(tmp, 'nhieu'); mkdirSync(many); for (let i = 0; i < 24; i++) writeFileSync(join(many, `t${i}.jpg`), await pic(i + 20))
-execFileSync('zip', ['-qr', '../nhieu.zip', '.'], { cwd: many }); await file.setInputFiles(join(tmp, 'nhieu.zip')); await btn(p, 'Tạm dừng').click(); await p.waitForTimeout(1500)
+makeZip(join(tmp, 'nhieu.zip'), many, ['.']); await file.setInputFiles(join(tmp, 'nhieu.zip')); await btn(p, 'Tạm dừng').click(); await p.waitForTimeout(1500)
 const n1 = (await call('GET', '/api/memories')).data.total; await p.waitForTimeout(1500); const n2 = (await call('GET', '/api/memories')).data.total
 ok('tạm dừng thì đứng yên', n1 === n2 && n1 < 29 && await p.getByText('Đang tạm dừng').isVisible(), [n1, n2]); await btn(p, 'Tải tiếp').click(); await p.getByText('Đã thêm 24 tấm').waitFor({ timeout: 40000 }); ok('tải tiếp thì đủ', (await call('GET', '/api/memories')).data.total === 29); await btn(p, 'Dọn khay').click()
 
@@ -48,9 +48,9 @@ ok('tạm dừng thì đứng yên', n1 === n2 && n1 < 29 && await p.getByText('
 await call('PUT', `/api/memories/${all.find(m => m.date?.startsWith('2021')).id}/note`, { text: 'Lạnh mà vui' })
 await p.reload(); await p.waitForLoadState('networkidle'); await shot(p, 'cai-dat')
 const [d] = await Promise.all([p.waitForEvent('download'), p.getByRole('link', { name: 'Tải năm 2021' }).click()]); const zip = join(tmp, 'x.zip'); await d.saveAs(zip)
-ok('ZIP một năm mở được, đủ mã kiểm', spawnSync('unzip', ['-t', zip], { encoding: 'utf8' }).stdout.includes('No errors'))
-ok('ảnh gốc y nguyên, xếp theo tháng', execFileSync('unzip', ['-p', zip, '2021/02/2021-02-10_IMG_1(1).jpg']).equals(readFileSync(join(A, 'IMG_1(1).jpg'))))
-ok('kèm ghi chú', JSON.parse(execFileSync('unzip', ['-p', zip, '2021/ghi-chu.json']))[0].ghi_chu[0].loi === 'Lạnh mà vui')
+ok('ZIP một năm mở được, đủ mã kiểm', zipOk(zip))
+ok('ảnh gốc y nguyên, xếp theo tháng', zipRead(zip, '2021/02/2021-02-10_IMG_1(1).jpg').equals(readFileSync(join(A, 'IMG_1(1).jpg'))))
+ok('kèm ghi chú', JSON.parse(zipRead(zip, '2021/ghi-chu.json'))[0].ghi_chu[0].loi === 'Lạnh mà vui')
 
 /* Chia sẻ */
 await p.goto(`${U}/kho`); await p.locator('.tile').first().waitFor(); await btn(p, 'Chọn nhiều').click(); await p.locator('.tile').nth(0).click(); await p.locator('.tile').nth(1).click(); await btn(p, 'Chia sẻ').click()
