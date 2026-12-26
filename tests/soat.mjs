@@ -15,7 +15,7 @@ const open = async (opts = {}) => {
   const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: 'light', ...opts })
   await c.route(u => u.href.startsWith(env.S3_ENDPOINT), r => r.fulfill({ body: pics[r.request().url().charCodeAt(70) % 3], contentType: 'image/webp', headers: { 'access-control-allow-origin': '*' } })) // 20.000 dòng dữ liệu, không cần 20.000 tệp
   const p = await c.newPage(); p.on('pageerror', e => ok('lỗi JS', false, e.message))
-  await p.addInitScript(() => { localStorage.setItem('intro', '1'); localStorage.setItem('soi', '1'); window.V = { lcp: 0, cls: 0, inp: 0 }
+  await p.addInitScript(() => { if (location.protocol === 'about:') return; localStorage.setItem('intro', '1'); localStorage.setItem('soi', '1'); window.V = { lcp: 0, cls: 0, inp: 0 }
     new PerformanceObserver(l => { for (const e of l.getEntries()) V.lcp = e.startTime }).observe({ type: 'largest-contentful-paint', buffered: true })
     new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) V.cls += e.value }).observe({ type: 'layout-shift', buffered: true })
     new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.interactionId) V.inp = Math.max(V.inp, e.duration) }).observe({ type: 'event', durationThreshold: 16, buffered: true }) })
@@ -26,7 +26,7 @@ const call = async (method, path, data) => { const t = Date.now(), r = await p.r
 await call('POST', '/api/auth/signup', { email, password, name: 'An' })
 const anon = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, { auth: { persistSession: false } }), uid = (await anon.auth.signInWithPassword({ email, password })).data.user.id
 // 150 cuộn trải 12 năm; cuộn số 1 có 1.500 tấm, còn lại chia đều
-const sql = input => execFileSync('docker', ['exec', '-i', 'supabase_db_the-memory', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'], { input })
+const sql = input => execFileSync('docker', ['exec', '-i', env.DB ?? 'supabase_db_the-memory', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'], { input })
 // Dòng giả có client_key trùng id. Dọn trước và sau, để không lẫn vào bài kiểm tra sao lưu.
 const sweep = () => sql(`with gone as (delete from public.memories where client_key = id::text returning id) select count(*) from gone; delete from public.reels r where not exists (select 1 from public.reel_items x where x.reel_id = r.id);`)
 sweep()
@@ -103,7 +103,10 @@ await Promise.all(['light', 'dark'].flatMap(theme => [{}, phone].map(async (kind
   const page = await open({ ...kind, storageState: state }); await page.addInitScript(t => localStorage.setItem('light', t), theme)
   for (const path of ['/', '/kho', '/thu', '/settings', '/thung-rac', '/khong-goi-lai', '/offline', '/xem#x']) { await page.goto(U + path); await page.waitForTimeout(900); await check(page, `${path} ${theme} ${kind === phone ? 'điện thoại' : 'máy tính'}`) }
 })))
-await out.goto(`${U}/login`); await out.waitForLoadState('networkidle'); await check(out, '/login')
+await Promise.all(['light', 'dark'].flatMap(theme => [{}, { ...phone, viewport: { width: 360, height: 740 } }].map(async (kind) => {
+  const page = await open(kind); await page.addInitScript(t => { if (location.protocol !== 'about:') localStorage.setItem('light', t) }, theme)
+  for (const path of ['/login', '/quen-mat-khau', '/mat-khau-moi', `/mat-khau-moi#ma=${'a'.repeat(56)}`]) { await page.goto('about:blank'); await page.goto(U + path); await page.waitForLoadState('networkidle'); await check(page, `${path.slice(0, 20)} ${theme}`) }
+})))
 await p.goto(`${U}/kho`); await p.locator('.tile').first().click(); await p.waitForTimeout(900); await check(p, 'xem một tấm')
 ok('khả năng tiếp cận', !found.size, [...found.values()].map(v => ({ ...v, where: v.where.length > 3 ? `${v.where.length} màn hình, vd ${v.where[0]}` : v.where })))
 await browser.close(); sweep(); console.log(bad ? `${bad} mục hỏng` : 'Tất cả đạt'); process.exitCode = bad ? 1 : 0

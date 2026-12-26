@@ -25,7 +25,7 @@ await call(q, 'POST', '/api/auth/signup', { email: mail(), password, name: 'Bìn
 const db = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } }), direct = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, { auth: { persistSession: false } })
 const uid = (await direct.auth.signInWithPassword({ email, password })).data.user.id
 const couple = (await db.from('members').select('couple_id').eq('user_id', uid).single()).data.couple_id
-const sql = input => execFileSync('docker', ['exec', '-i', 'supabase_db_the-memory', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', '-t', '-A'], { input, encoding: 'utf8' }).trim()
+const sql = input => execFileSync('docker', ['exec', '-i', env.DB ?? 'supabase_db_the-memory', 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', '-t', '-A'], { input, encoding: 'utf8' }).trim()
 const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date())
 // Cuộn dài chụp đúng hôm nay ba năm trước: N tấm, thêm 4 tấm chờ tráng và 1 tấm trong thùng rác. Cuộn nhỏ mới chụp gần đây.
 const [reel, near] = sql(`do $$ declare r uuid := gen_random_uuid(); s uuid := gen_random_uuid(); w uuid := gen_random_uuid(); begin

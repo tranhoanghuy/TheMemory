@@ -39,6 +39,23 @@ async function invite() {
   finally { busy.value = false }
 }
 async function copy() { try { await navigator.clipboard.writeText(link.value); copied.value = true } catch { error.value = 'Máy không cho chép tự động. Bôi đen đường dẫn rồi chép tay.' } }
+const current = ref(''), next = ref(''), passBusy = ref(false), passTold = ref(''), passBad = ref(''), outBad = ref(''), outBusy = ref(false)
+async function change() {
+  passBusy.value = true; passTold.value = passBad.value = ''
+  try { await $fetch('/api/auth/password', { method: 'POST', body: { current: current.value, password: next.value } }); current.value = next.value = ''; passTold.value = 'Đã đổi mật khẩu. Các thiết bị khác phải đăng nhập lại, máy này thì không.' }
+  catch (e) { passBad.value = say(e) }
+  finally { passBusy.value = false }
+}
+async function outAll() {
+  outBad.value = ''
+  const left = up.active.value ? ` Còn ${up.active.value} tấm chưa gửi xong ở máy này, phải chọn lại.` : ''
+  if (!await asker.value?.ask({ title: 'Đăng xuất mọi thiết bị?', text: `Máy này và mọi máy khác đang dùng tài khoản của bạn đều phải đăng nhập lại.${left}`, yes: 'Đăng xuất mọi thiết bị', no: 'Ở lại' })) return
+  outBusy.value = true
+  try { await $fetch('/api/auth/logout-all', { method: 'POST', body: {} }) }
+  catch (e) { outBad.value = codeOf(e) === 'signed_out' ? 'Máy này đã bị đăng xuất từ trước, nên chưa đăng xuất được máy nào khác. Hãy đăng nhập lại rồi bấm lần nữa.' : say(e); outBusy.value = false; return }
+  await up.stopAll()
+  location.assign('/login')
+}
 async function out() {
   if (up.active.value && !await asker.value?.ask({ title: 'Đăng xuất khi chưa gửi xong?', text: `Còn ${up.active.value} tấm chưa gửi xong. Đăng xuất thì phải chọn lại các tấm này.`, yes: 'Đăng xuất', no: 'Ở lại' })) return
   await up.stopAll()
@@ -118,6 +135,22 @@ async function out() {
       <p>{{ me?.email }}</p>
       <button type="button" class="btn" @click="out">Đăng xuất</button>
     </section>
+    <form class="part" @submit.prevent="change">
+      <h2>Đổi mật khẩu</h2>
+      <p>Đổi xong, các thiết bị khác phải đăng nhập lại.</p>
+      <input type="text" autocomplete="username" :value="me?.email" hidden>
+      <PassField id="current" v-model="current" label="Mật khẩu hiện tại" />
+      <PassField id="next" v-model="next" label="Mật khẩu mới" fresh />
+      <p v-if="passBad" class="error" role="alert">{{ passBad }}</p>
+      <button class="btn main keep" :disabled="passBusy">{{ passBusy ? 'Đợi một chút' : 'Đổi mật khẩu' }}</button>
+      <p role="status">{{ passTold }}</p>
+    </form>
+    <section>
+      <h2>Đăng xuất mọi thiết bị</h2>
+      <p>Dùng khi mất máy, hoặc quên đăng xuất ở máy lạ. Ảnh cất trên máy này sẽ được dọn. Máy khác bị chặn từ lần kế tiếp nó hỏi máy chủ; ảnh đã mở hoặc đã cất sẵn trên máy đó thì web không xóa từ xa được.</p>
+      <button type="button" class="btn" :disabled="outBusy" @click="outAll">Đăng xuất mọi thiết bị</button>
+      <p v-if="outBad" class="error" role="alert">{{ outBad }}</p>
+    </section>
     <AskDialog ref="asker" />
     <UploadGate ref="gate" /><UploadTray @see="navigateTo({ path: '/', query: { cuon: $event } })" />
     <PhoneNav @add="gate?.pick()" />
@@ -130,5 +163,5 @@ h1 { margin: 32px 0 8px; } :is(section:not(.tray), .part) { max-width: 640px; pa
 h2 { font: var(--text-heading); letter-spacing: 0; } :is(section:not(.tray), .part) p { margin: 6px 0 16px; overflow-wrap: anywhere; }
 .lines { list-style: none; padding: 0; } .lines li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); } .lines span { overflow-wrap: anywhere; } .lines small { display: block; font: var(--text-small); color: var(--ink-soft); } h3 { font: var(--text-label); margin-top: 20px; }
 .bar { display: flex; height: 14px; background: var(--glass-dim); border: 1px solid var(--rule-control); } .bar i { background: var(--ink); } .bar .v { background: var(--wax); }
-.row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 240px; } .row .day { flex: 0 1 220px; }
+.keep { margin-top: 16px; } .row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 240px; } .row .day { flex: 0 1 220px; }
 </style>

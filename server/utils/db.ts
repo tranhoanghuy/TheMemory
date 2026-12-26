@@ -36,7 +36,7 @@ export async function requireMember(event: H3Event): Promise<Session> {
   const { db, userId } = await requireUser(event)
   const people = must(await db.from('members').select('user_id, couple_id, slot, name').order('slot'))
   const me = people.find(p => p.user_id === userId)
-  if (!me) throw fail(403, 'no_couple')
+  if (!me) throw await cutOff(db) ? fail(401, 'signed_out') : fail(403, 'no_couple')
   return { db, userId, coupleId: me.couple_id, slot: me.slot, people: people.map(p => ({ userId: p.user_id, slot: p.slot, name: p.name })) }
 }
 

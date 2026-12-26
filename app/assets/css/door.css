@@ -1,0 +1,9 @@
+/* Các trang trước cửa: đăng nhập, quên mật khẩu, mật khẩu mới */
+.door { min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 460px) 1fr; background: var(--table-light), var(--glass); padding: var(--gutter); align-items: center; }
+h1 { font: var(--text-display); font-stretch: var(--wdth-title); margin-bottom: 28px; text-wrap: balance; overflow-wrap: anywhere; font-size: clamp(2rem, 1.5rem + 2vw, 3.25rem); }
+.tip { font: var(--text-small); color: var(--ink-soft); margin-top: 6px; }
+.go { width: 100%; margin-top: 24px; }
+.say { overflow-wrap: anywhere; } .say + .say { margin-top: 12px; }
+.other { margin-top: 20px; display: flex; flex-wrap: wrap; gap: 0 20px; }
+.other > * { min-height: 44px; display: inline-flex; align-items: center; border: 0; background: none; padding: 0; color: inherit; font: var(--text-label); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+@media (max-width: 1023px) { .door { grid-template-columns: 1fr; } }

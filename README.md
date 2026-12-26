@@ -34,6 +34,21 @@ Trang `/demo` chạy được ngay với ảnh mẫu, không cần cấu hình g
 ]
 ```
 
+### Email đặt lại mật khẩu
+
+`supabase db push` chỉ mang theo cấu trúc database. Bốn phần dưới đây phải tự đặt trong trang dự án Supabase, mục Authentication:
+
+1. **URL Configuration:** Site URL là địa chỉ web, ví dụ `https://ten-mien-cua-ban`, không có dấu `/` ở cuối. Link trong email dựng từ đây. Redirect URLs để trống, vì web không dùng chuyển hướng.
+2. **SMTP Settings:** bật Custom SMTP rồi dán máy chủ, cổng, tên và khóa của dịch vụ gửi email (Resend, Postmark, Amazon SES đều được). Địa chỉ gửi phải thuộc tên miền **đã xác minh** ở dịch vụ đó. Khóa SMTP chỉ nằm trong Supabase, không đặt trong repo hay `.env`. Email mặc định của Supabase chỉ để thử, không gửi được cho mọi địa chỉ. **Tắt theo dõi lượt bấm** (click tracking) ở dịch vụ gửi: bật thì link bị viết lại, và mã đặt mật khẩu đi qua máy chủ của họ.
+3. **Email Templates, Reset Password:** tiêu đề `Đặt lại mật khẩu Bàn soi phim`, nội dung chép nguyên `supabase/templates/dat-lai-mat-khau.html`. Đừng đổi sang `{{ .ConfirmationURL }}`: bộ quét email mở link đó trước là mất mã.
+4. **Email OTP Expiration** để 3600 giây cho khớp câu "trong một giờ", và mật khẩu tối thiểu 8 ký tự.
+
+Đừng chạy `npx supabase config push` lên dự án thật: `supabase/config.jsonc` dành cho máy cá nhân, địa chỉ web trong đó là `localhost`.
+
+Ở máy, email không ra ngoài mà vào hộp thư giả; `npm run local` in địa chỉ hộp thư đó. Đang chạy bản cũ thì `npm run local:stop` rồi `npm run local` để bật. Database trên máy đã có dữ liệu thì chạy thêm `npx supabase migration up --local` để áp migration mới; lệnh này không xóa dữ liệu. Đừng dùng `db reset`, lệnh đó xóa trắng.
+
+Đổi mật khẩu hoặc đăng xuất mọi thiết bị thì phiên cũ bị chặn ngay. Riêng link ảnh đã cấp trước đó còn mở được tới khi hết hạn, lâu nhất 24 giờ.
+
 Nên đặt thêm quy tắc vòng đời trong R2: hủy multipart upload dở dang sau 7 ngày.
 
 Tùy chọn: đặt `STORAGE_LIMIT_GB` trong `.env` cho đúng dung lượng bạn mua. Mặc định 200. Trang Cài đặt cảnh báo khi dùng tới 80%.
@@ -112,6 +127,7 @@ node tests/video.mjs                                     # thêm và phát video
 node --env-file=.env.local tests/thu.mjs                   # thư hẹn ngày
 node --env-file=.env.local tests/cho.mjs   # cuộn phim chờ tráng, hai người
 node --env-file=.env.local tests/them.mjs                  # Takeout, chia sẻ, tải kho, ngoại tuyến
+node --env-file=.env.local tests/mat-khau.mjs              # quên, đổi mật khẩu, đăng xuất mọi thiết bị; đọc email ở hộp thư giả
 node --env-file=.env.local tests/khoi-phuc.mjs             # sao lưu và khôi phục, tự dựng Supabase riêng, mất vài phút
 URL=http://localhost:4311/demo node tests/e2e.mjs        # bàn sáng và kính lúp
 node --env-file=.env.local tests/soat.mjs                  # soát tốc độ với 20.000 ảnh giả và khả năng tiếp cận, chạy riêng
