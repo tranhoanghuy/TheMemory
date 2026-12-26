@@ -59,6 +59,7 @@ export const messages: Record<string, string> = {
   tried_enough: 'Thử nhiều lần quá. Đợi 15 phút rồi thử lại.',
   auth_down: 'Phần đăng nhập đang trục trặc. Đợi một lát rồi thử lại.',
   slow_down: 'Thử nhiều lần quá. Đợi một phút rồi thử lại.',
+  invite_only: 'Kho này chỉ nhận người có lời mời. Nhờ người ấy gửi link mời cho bạn.',
   bad_invite: 'Lời mời này đã dùng hoặc hết hạn. Nhờ người ấy tạo lời mời mới.',
   already_member: 'Tài khoản này đã có kho kỷ niệm rồi.',
   full: 'Kho này đã đủ hai người.',

@@ -4,7 +4,7 @@ services:
   s3:
     image: versity/versitygw@sha256:6c597c8e9f7aa4ea25ebc1c414349949d1b385a08eac84705e1ec2a876bb8158 # v1.12.0
     command: --port :7070 --cors-allow-origin "*" posix /data
-    environment: { ROOT_ACCESS_KEY: local, ROOT_SECRET_KEY: local-only-secret }
+    environment: { ROOT_ACCESS_KEY: local, ROOT_SECRET_KEY: "${S3_SECRET_ACCESS_KEY:-}" } # khóa do scripts/local.mjs đưa vào
     ports: ["127.0.0.1:7070:7070"]
     volumes: ["s3:/data"]
 volumes: { s3: {} }
