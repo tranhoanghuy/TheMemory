@@ -56,7 +56,7 @@ export async function pool(list, work, n = 4) {
 
 export const LEDGER = 'hien-thi.json' // sổ dung lượng và mã băm của bản hiển thị và thư ghi âm, video, vì database không giữ
 /** Khóa của từng bảng, xếp theo thứ tự nạp: bảng được trỏ tới đứng trước */
-export const TABLES = { couples: ['id'], members: ['user_id'], rolls: ['id'], memories: ['id'], reels: ['id'], reel_items: ['reel_id', 'memory_id'], notes: ['memory_id', 'author'], comments: ['id'], marks: ['memory_id', 'author'], letters: ['id'], letter_views: ['letter_id', 'user_id'], letter_drafts: ['author'], roll_views: ['roll_id', 'user_id'] }
+export const TABLES = { couples: ['id'], members: ['user_id'], plans: ['id'], rolls: ['id'], memories: ['id'], reels: ['id'], reel_items: ['reel_id', 'memory_id'], notes: ['memory_id', 'author'], comments: ['id'], marks: ['memory_id', 'author'], trip_picks: ['memory_id', 'author'], letters: ['id'], letter_views: ['letter_id', 'user_id'], letter_drafts: ['author'], roll_views: ['roll_id', 'user_id'] }
 export const displayKeys = m => ['sm', 'hi'].map(s => `${m.couple_id}/${m.id}/${s}.webp`)
 export const originalOf = m => ({ key: `${m.couple_id}/${m.id}/original`, bytes: Number(m.bytes), sha: m.sha256, name: m.file_name })
 export const recordingOf = l => ({ key: `${l.couple_id}/thu/${l.id}`, bytes: Number(l.bytes), sha: null, name: 'thư ghi âm hoặc quay video' })

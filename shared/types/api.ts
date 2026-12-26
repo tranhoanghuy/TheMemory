@@ -56,3 +56,11 @@ export interface Recall { memory: Memory, reelId: string, years: number }
 export interface UploadTicket { id: string, partSize: number, done: number[], duplicateOf?: undefined }
 export interface DuplicateTicket { duplicateOf: string }
 export interface UploadResult { memory?: Memory, reelId?: string | null, duplicateOf?: string }
+/** Chuyến đã lên lịch mà chưa có tấm nào. wait: còn mấy ngày nữa đi; 0 là đang đi; số âm là đã về mà chưa thêm ảnh. */
+export interface Plan { id: string, title: string, starts: string, ends: string, wait: number }
+/** Hai người chụp gần như cùng lúc. a trước b, cách nhau gap giây. */
+export interface Side { a: Memory, b: Memory, gap: number }
+/** Lần khác ở cùng nơi. nth, times: chuyến đang xem là lần thứ mấy trên bao nhiêu lần. */
+export interface Echo { nth: number, times: number, other: ReelInfo, here: Memory[], there: Memory[] }
+/** pick null: kho mới có một người. theirs chỉ có khi mình đã chọn. */
+export interface TripMore { pick: { mine: Memory | null, done: boolean, theirs: Memory | null } | null, sides: Side[], echo: Echo | null, plan: Plan | null }

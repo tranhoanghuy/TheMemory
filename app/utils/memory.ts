@@ -29,6 +29,8 @@ export function dateRange(a: string | null, b: string | null) {
   if (m1 !== m2) return `${d1} tháng ${m1} đến ${longDate(b)}`
   return d1 === d2 ? longDate(a) : `${d1} đến ${longDate(b)}`
 }
+/** "40 giây", "3 phút" */
+export const gapText = (s: number) => s < 60 ? `${s} giây` : `${Math.round(s / 60)} phút`
 /** Ngày viết gọn để làm tên cuộn: "1 đến 4/6/2025" */
 export function shortRange(a: string | null, b: string | null) {
   if (!a || !b) return 'Chưa rõ ngày'
@@ -80,6 +82,10 @@ export const messages: Record<string, string> = {
   bad_letter: 'Thư cần có nội dung và một ngày mở từ ngày mai trở đi.',
   sealed: 'Thư này chưa tới ngày mở.',
   incomplete: 'Bản ghi chưa lên kho đủ. Hãy niêm phong lại.',
+  bad_plan: 'Chuyến cần có tên, ngày về không trước ngày đi. Chuyến mới thì ngày về chưa qua.',
+  alone: 'Đợi người ấy vào kho rồi hai người cùng chọn nhé.',
+  pick_changed: 'Người ấy vừa chọn xong. Bấm lần nữa là hai tấm mở ngay, không đổi được nữa.',
+  picks_open: 'Hai tấm đã mở rồi nên không đổi được nữa.',
   storage: 'Kho ảnh chưa trả lời.',
 }
 export const codeOf = (e: unknown) => (e as { data?: { data?: { code?: string } } })?.data?.data?.code
