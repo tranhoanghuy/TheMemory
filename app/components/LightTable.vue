@@ -30,8 +30,8 @@ const big = computed(() => cols.value === 2)
 const lines = computed(() => [...big.value ? props.subtitle.split('\n') : [props.subtitle.replace('\n', ', ')], ...props.together ? [props.together] : []])
 const half = computed(() => MOUNT * mm.value / 2)
 const pad = () => view.w < 760 ? { top: 60 + (props.inset ?? 0), bottom: (props.arranging ? 76 : 16) + view.nav, side: 4 } : { top: 76 + (props.inset ?? 0), bottom: 20, side: 24 }
-/** Chạy ngay khi HTML tới, trước Vue: đặt bàn đúng chỗ như home() rồi cho hiện. Bàn đã xếp tay hoặc cỡ màn hình khác dự đoán thì để Vue bày. */
-const early = `(function(w){var n=${props.items.length},c=${cols.value},v=innerWidth,k=v<760?2:v<1180||n<=8?4:6;try{if(k!==c||localStorage.getItem(${JSON.stringify(`spots:${props.storeKey}:${cols.value}`).replace(/</g, '\\u003c')}))return}catch(e){return}var s=v<760?4:24,W=${layout.value.w},z=Math.min(n<=8?1.45:1.15,(v-2*s)/W);w.style.transform='translate3d('+(v-W*z)/2+'px,'+((v<760?60:76)+${props.inset ?? 0})+'px,0) scale('+z+')';w.style.visibility='visible'})(document.currentScript.previousElementSibling)`
+/** Chạy ngay khi HTML tới, trước Vue: đặt bàn đúng chỗ như home() rồi cho hiện. Ghi vào biến CSS ở khung ngoài, không ghi lên style của .world: style đó là của Vue, đụng vào trước khi Vue nhận trang là lệch hydration. Bàn đã xếp tay hoặc cỡ màn hình khác dự đoán thì để Vue bày. */
+const early = `(function(w){var n=${props.items.length},c=${cols.value},v=innerWidth,k=v<760?2:v<1180||n<=8?4:6;try{if(k!==c||localStorage.getItem(${JSON.stringify(`spots:${props.storeKey}:${cols.value}`).replace(/</g, '\\u003c')}))return}catch(e){return}var s=v<760?4:24,W=${layout.value.w},z=Math.min(n<=8?1.45:1.15,(v-2*s)/W);var r=w.parentNode.style;r.setProperty('--at','translate3d('+(v-W*z)/2+'px,'+((v<760?60:76)+${props.inset ?? 0})+'px,0) scale('+z+')');r.setProperty('--seen','visible')})(document.currentScript.previousElementSibling)`
 const store = () => `spots:${props.storeKey}:${cols.value}`
 
 let cam: Cam = { x: 0, y: 0, z: 1 }
@@ -58,7 +58,7 @@ function measure() {
   }
   else setCam(cam)
   ready.value = true
-  world.value!.style.visibility = ''
+  root.value!.style.removeProperty('--at'); root.value!.style.removeProperty('--seen')
 }
 function lay() {
   cols.value = view.w < 760 ? 2 : view.w < 1180 || props.items.length <= 8 ? 4 : 6
@@ -528,7 +528,7 @@ defineExpose({
 @media (hover: hover) { .bench:not(.arranging), .bench:not(.arranging) .slide { cursor: none; } }
 .arranging, .arranging .slide { cursor: grab; }
 .arranging:active, .arranging:active .slide { cursor: grabbing; }
-.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; visibility: hidden; }
+.world { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: var(--at, none); visibility: var(--seen, hidden); }
 .ready .world { visibility: visible; transition: opacity 180ms linear; } .waiting .world { opacity: .45; }
 .title { position: absolute; pointer-events: none; }
 .title h1 { line-height: 46px; letter-spacing: 0; white-space: nowrap; }

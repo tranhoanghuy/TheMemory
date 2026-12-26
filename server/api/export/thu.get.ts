@@ -22,13 +22,16 @@ export default defineEventHandler(async (event) => {
   }
   if (!rows.length) throw fail(404, 'not_found')
 
+  const lost = await lostFiles(rows.filter(r => r.kind !== 'text').map(r => letterKey(s.coupleId, r.id))), missing: string[] = []
   const unique = uniquePaths(), files: Packed[] = [], list: unknown[] = []
   for (const r of rows) {
     const from = s.people.find(p => p.userId === r.author)?.name ?? '', text = r.kind === 'text'
-    const path = unique('thu', safeName(`${r.opens_on}_tu ${from}.${text ? 'txt' : TAIL[r.mime!] ?? 'bin'}`)), date = `${r.opens_on}T00:00:00`
-    files.push(text ? packText(path, r.body!, date) : { path, size: Number(r.bytes), date, open: () => getStream(letterKey(s.coupleId, r.id)) })
-    list.push({ tep: path, nguoi_viet: from, loai: KIND[r.kind], ngay_niem_phong: local(r.sealed_at).slice(0, 10), ngay_hen_mo: r.opens_on, luc_ban_mo: local(seen.get(r.id)!), ...(text ? { loi: r.body } : {}) })
+    const gone = lost.has(letterKey(s.coupleId, r.id)), path = gone ? null : unique('thu', safeName(`${r.opens_on}_tu ${from}.${text ? 'txt' : TAIL[r.mime!] ?? 'bin'}`)), date = `${r.opens_on}T00:00:00`
+    if (!path) missing.push(`Thư từ ${from}, ${KIND[r.kind]}, hẹn mở ${r.opens_on.split('-').reverse().join('/')}`)
+    else files.push(text ? packText(path, r.body!, date) : { path, size: Number(r.bytes), date, open: () => getStream(letterKey(s.coupleId, r.id)) })
+    list.push({ tep: path, ...(gone ? { thieu_tep: true } : {}), nguoi_viet: from, loai: KIND[r.kind], ngay_niem_phong: local(r.sealed_at).slice(0, 10), ngay_hen_mo: r.opens_on, luc_ban_mo: local(seen.get(r.id)!), ...(text ? { loi: r.body } : {}) })
   }
   files.unshift(packText('thu/thu.json', JSON.stringify({ cua: s.people.find(p => p.userId === s.userId)!.name, thu: list, khong_co_trong_goi: { toi_ngay_ma_ban_chua_mo: count.unopened, chua_toi_ngay: count.sealed } }, null, 2)))
-  return sendZip(event, 'thu-hen-ngay.zip', files)
+  if (missing.length) files.unshift(lostNote('lá', missing, 'thu/thu.json'))
+  return sendZip(event, `thu-hen-ngay${missing.length ? `-thieu-${missing.length}-la` : ''}.zip`, files)
 })

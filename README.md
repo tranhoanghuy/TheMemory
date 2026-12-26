@@ -128,6 +128,7 @@ node --env-file=.env.local tests/thu.mjs                   # thư hẹn ngày
 node --env-file=.env.local tests/cho.mjs   # cuộn phim chờ tráng, hai người
 node --env-file=.env.local tests/them.mjs                  # Takeout, chia sẻ, tải kho, ngoại tuyến
 node --env-file=.env.local tests/mat-khau.mjs              # quên, đổi mật khẩu, đăng xuất mọi thiết bị; đọc email ở hộp thư giả
+node --env-file=.env.local tests/kho-loi.mjs               # kho tệp hoặc database lỗi giữa chừng, tự bật máy chủ riêng
 node --env-file=.env.local tests/khoi-phuc.mjs             # sao lưu và khôi phục, tự dựng Supabase riêng, mất vài phút
 URL=http://localhost:4311/demo node tests/e2e.mjs        # bàn sáng và kính lúp
 node --env-file=.env.local tests/soat.mjs                  # soát tốc độ với 20.000 ảnh giả và khả năng tiếp cận, chạy riêng

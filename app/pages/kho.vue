@@ -81,15 +81,23 @@ function stop() { picking.value = false; picked.value = new Set(); anchor = '' }
 let was: unknown[] = []
 async function bulk(body: Record<string, unknown>, only?: string[]) {
   const ids = only ?? [...picked.value]
+  let done = 0
   busy.value = true
   let last: { reelId?: string, was?: unknown } = {}
   was = []
   try {
-    for (let i = 0; i < ids.length; i += 500) { last = await $fetch('/api/memories/bulk', { method: 'POST', body: { ...body, ...(last.reelId ? { reel: last.reelId } : {}), ids: ids.slice(i, i + 500) } }); if (last.was) was.unshift(last.was) }
+    for (let i = 0; i < ids.length; i += 500) { last = await $fetch('/api/memories/bulk', { method: 'POST', body: { ...body, ...(last.reelId ? { reel: last.reelId } : {}), ids: ids.slice(i, i + 500) } }); if (last.was) was.unshift(last.was); done = Math.min(i + 500, ids.length) }
     if (!only) stop() // hoàn tác thì giữ nguyên những tấm đang chọn dở
     await renew(); return true
   }
-  catch (e) { notice.value?.show(say(e)); await renew(); return false } // có thể đã đổi một phần
+  catch (e) {
+    // Các lượt trước đã xong: bỏ chọn những tấm đó để bấm lại chỉ làm nốt phần còn lại, và vẫn mời hoàn tác
+    const text = done ? `Mới xong ${done} trên ${ids.length} tấm. ${say(e)}` : say(e), did = ids.slice(0, done)
+    if (done && !only) picked.value = new Set(ids.slice(done))
+    if (done && was.length) undoable(text)
+    else notice.value?.show(text, done && body.do === 'delete' ? () => void bulk({ do: 'restore' }, did) : undefined)
+    await renew(); return false
+  }
   finally { busy.value = false }
 }
 async function removeMany() {
@@ -98,12 +106,13 @@ async function removeMany() {
 }
 /** Báo đã xong và mời hoàn tác; trả về theo thứ tự ngược với lúc sửa */
 function undoable(text: string) {
-  const back = was
-  notice.value?.show(text, async () => {
-    try { for (const w of back) await $fetch('/api/memories/bulk', { method: 'POST', body: { do: 'back', was: w } }); notice.value?.show('Đã trả về như cũ') }
-    catch (e) { notice.value?.show(say(e)) }
+  const back = [...was]
+  const undo = async () => {
+    try { for (; back.length; back.shift()) await $fetch('/api/memories/bulk', { method: 'POST', body: { do: 'back', was: back[0] } }); notice.value?.show('Đã trả về như cũ') }
+    catch (e) { notice.value?.show(say(e), undo) } // hỏng giữa chừng thì bấm lại để trả nốt
     await renew()
-  })
+  }
+  notice.value?.show(text, undo)
 }
 async function hush() {
   busy.value = true

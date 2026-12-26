@@ -108,6 +108,11 @@ await q.getByLabel('Người ấy gọi bạn là gì').fill('Bình'); await q.g
 await q.locator('.world .slide').first().waitFor(); await q.waitForTimeout(1000); await shot(q, 'm-table'); ok('điện thoại bày 20 tấm', await q.locator('.world .slide').count() === 20)
 ok('không tràn ngang', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 const small = await q.evaluate(() => [...document.querySelectorAll('button:not(.slide), a')].filter(e => e.checkVisibility()).filter((e) => { const r = e.getBoundingClientRect(); return r.width && (r.width < 44 || r.height < 44) }).map(e => e.textContent)); ok('nút từ 44px', !small.length, small.join())
+{ // Script chạy sớm bày bàn trước Vue nhưng không được sửa style mà Vue sẽ nhận lại, không thì lệch hydration
+  const p = await (await q.context().browser().newContext({ ...M, serviceWorkers: 'block', storageState: await q.context().storageState() })).newPage(); await p.route('**/_nuxt/**', r => r.request().resourceType() === 'script' ? r.abort() : r.continue())
+  const sent = /class="world[^>]*?style="([^"]*)"/.exec(await (await p.goto(U)).text())?.[1], w = await p.locator('.world').evaluate(e => ({ style: e.getAttribute('style'), seen: getComputedStyle(e).visibility, at: getComputedStyle(e).transform }))
+  ok('chưa có JS: bàn đã bày, style của Vue còn nguyên', !!sent && w.style === sent && w.seen === 'visible' && w.at !== 'none', JSON.stringify([sent, w])); await p.context().close()
+}
 await q.locator('.strip button').nth(1).tap(); await q.waitForTimeout(1300); await shot(q, 'm-day')
 const c = await q.locator('.world .slide').first().boundingBox(); await q.touchscreen.tap(c.x + c.width / 2, c.y + c.height / 2); await q.waitForTimeout(1300); await shot(q, 'm-open')
 await btn(q, 'Viết ghi chú').tap(); await q.getByLabel('Viết gì đó cho tấm này').fill('Ngày đó mình còn chưa quen nhau lâu.'); await shot(q, 'm-note'); await btn(q, 'Lưu ghi chú').tap(); await q.waitForTimeout(600); await shot(q, 'm-noted')

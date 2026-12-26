@@ -75,5 +75,6 @@ ok('người ngoài và người chưa đăng nhập không lấy được', awa
 /* Kho không có ảnh nào vẫn tải được thư từ Cài đặt */
 await a.goto(`${U}/settings`); const go = a.getByRole('link', { name: 'Tải thư' }); await go.waitFor(); await a.waitForTimeout(400); await go.scrollIntoViewIfNeeded(); if (OUT) await a.screenshot({ path: `${OUT}/m-tai-thu.png` })
 const [d] = await Promise.all([a.waitForEvent('download'), go.tap()]); ok('nút Tải thư chạy khi kho chưa có ảnh', d.suggestedFilename() === 'thu-hen-ngay.zip' && Object.keys(unzip(readFileSync(await d.path()))).length === 5)
+await a.waitForTimeout(600) // vừa bấm xong, nút còn đang nhún theo .btn:active
 for (const w of [390, 360]) { await a.setViewportSize({ width: w, height: 800 }); ok(`không tràn ngang ở ${w}px, nút từ 44px`, await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth) && (await go.boundingBox()).height >= 43.5) }
 await browser.close(); console.log(bad ? `${bad} mục hỏng` : 'Tất cả đạt'); process.exitCode = bad ? 1 : 0

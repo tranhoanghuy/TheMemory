@@ -28,6 +28,11 @@ const M = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 3, isMobil
   await p.waitForTimeout(700); ok('kính tự soi thử', (await lens(p)).on); await shot(p, 'demo')
   await p.context().close()
 }
+{ // Script chạy sớm bày bàn trước Vue nhưng không được sửa style mà Vue sẽ nhận lại, không thì lệch hydration
+  const p = await (await browser.newContext({ ...D, serviceWorkers: 'block' })).newPage(); await p.route('**/_nuxt/**', r => r.request().resourceType() === 'script' ? r.abort() : r.continue())
+  const sent = /class="world[^>]*?style="([^"]*)"/.exec(await (await p.goto(URL_)).text())?.[1], w = await p.locator('.world').evaluate(e => ({ style: e.getAttribute('style'), seen: getComputedStyle(e).visibility, at: getComputedStyle(e).transform }))
+  ok('chưa có JS: bàn đã bày, style của Vue còn nguyên', !!sent && w.style === sent && w.seen === 'visible' && w.at !== 'none', JSON.stringify([sent, w])); await p.context().close()
+}
 { // Máy tính
   const p = await page(D, '?loupe=gl')
   await shot(p, 'desk')

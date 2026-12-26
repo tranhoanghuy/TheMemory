@@ -39,12 +39,9 @@ export async function finishMultipart(key: string, uploadId: string, parts: { n:
   const xml = await (await call(key, { method: 'POST', body }, { uploadId })).text()
   if (/<Error>/.test(xml)) throw new Error('s3: không ghép được tệp') // S3 có thể trả 200 kèm lỗi
 }
-export const abortMultipart = (key: string, uploadId: string) => call(key, { method: 'DELETE' }, { uploadId }).catch(() => {})
 export const getObject = async (key: string) => Buffer.from(await (await call(key)).arrayBuffer())
 export const putObject = (key: string, body: Buffer, type: string) =>
   call(key, { method: 'PUT', body: new Uint8Array(body), headers: { 'content-type': type, 'cache-control': 'private, max-age=31536000, immutable' } })
-/** Dọn cho gọn khi tải lên hỏng: lỗi thì bỏ qua, để người dùng vẫn nhận đúng lý do hỏng. Xóa hẳn thì dùng eraseObject. */
-export const deleteObject = (key: string) => call(key, { method: 'DELETE' }).catch(() => {})
 const gone = (e: { status?: number }) => { if (e.status !== 404) throw e }
 /** Xóa cho bằng được: kho báo lỗi thì ném lỗi, tệp không còn (404) thì coi như đã xóa */
 export const eraseObject = async (key: string) => { await call(key, { method: 'DELETE' }).catch(gone) }
@@ -64,6 +61,18 @@ export async function signDownload(key: string, name: string) {
   return (await aws().sign(url(key, { 'X-Amz-Expires': '300', 'response-content-disposition': disposition }), { method: 'GET', aws: { signQuery: true } })).url
 }
 export const getRange = async (key: string, from: number, to: number) => Buffer.from(await (await call(key, { headers: { range: `bytes=${from}-${to}` } })).arrayBuffer())
+/** Trong các tệp này, tệp nào không có trên kho. Chỉ tính là mất khi kho trả lời rõ NoSuchKey; mọi lỗi khác (kho hỏng, sai tên kho, mạng đứt) thì ném lỗi. */
+export async function absent(keys: string[]) {
+  const lost = new Set<string>(), left = [...keys]
+  const work = async () => {
+    for (let k = left.pop(); k; k = left.pop()) {
+      try { await getRange(k, 0, 0) }
+      catch (e) { if ((e as { code?: string }).code === 'NoSuchKey') lost.add(k); else { left.length = 0; throw e } }
+    }
+  }
+  await Promise.all(Array.from({ length: 24 }, work))
+  return lost
+}
 /** Đọc tệp lớn theo dòng. Không dùng fetch: trên Node 22 nó có thể làm sập tiến trình khi bên nhận chậm hơn kho. */
 export async function getStream(key: string): Promise<AsyncIterable<Uint8Array>> {
   const link = await signBrief(key)

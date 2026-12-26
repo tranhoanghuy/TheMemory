@@ -65,11 +65,16 @@ export const packText = (path: string, text: string, date: string | null = null)
   const b = Buffer.from(text)
   return { path, size: b.length, date, open: async () => (async function* () { yield b })() }
 }
+/** Hỏi kho trước khi gửi byte đầu tiên: tệp mất thì kê ra, còn kho đang lỗi thì báo lỗi chứ không coi là mất */
+export const lostFiles = (keys: string[]) => absent(keys).catch((e) => { console.error('[export]', e.message); throw fail(502, 'storage') })
+/** Tờ kê nằm ngay đầu gói */
+export const lostNote = (unit: string, lines: string[], where: string) => packText('THIEU-TEP.txt', [`Gói này thiếu ${lines.length} ${unit}: lúc tải gói, web không tìm thấy tệp gốc trong kho. Những ${unit} khác vẫn đủ.`, `Thông tin của ${unit} thiếu vẫn còn trong ${where}. Nếu hai đứa có bản sao lưu riêng, hãy tìm tệp trong đó.`, '', ...lines.map(l => `- ${l}`), ''].join('\r\n'))
 /** Chảy thẳng từ kho qua đây, không ghi tạm ra đĩa */
 export function sendZip(event: H3Event, name: string, files: Packed[]) {
   setHeaders(event, { 'content-type': 'application/zip', 'content-length': zipSize(files), 'content-disposition': `attachment; filename="${name}"`, 'cache-control': 'private, no-store' })
   const out = Readable.from(zip(files), { objectMode: false, highWaterMark: 1 << 20 })
-  out.on('error', e => console.error('[export]', e.message))
+  // Đã báo trước dung lượng nên hỏng giữa chừng thì cắt kết nối: trình duyệt báo tải lỗi, không treo và không giao gói thiếu
+  out.on('error', (e) => { console.error('[export]', e.message); event.node.res.destroy() })
   event.node.res.on('close', () => out.destroy()) // người dùng hủy tải thì thôi đọc kho
   return sendStream(event, out)
 }

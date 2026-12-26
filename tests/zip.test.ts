@@ -1,4 +1,3 @@
-import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,6 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { gather, readHint, sidecars } from '../app/utils/takeout'
 import { readZip, unzip } from '../app/utils/zip'
 import { zip, zipSize, type Packed } from '../server/utils/zip'
+import { makeZip, zipOk, zipRead } from './zip-cli.mjs'
 
 const file = (path: string, text: string): Packed => ({ path, size: Buffer.byteLength(text), date: '2024-03-14T17:20:06', open: async () => (async function* () { yield Buffer.from(text) })() })
 const pack = async (files: Packed[]) => { const out: Uint8Array[] = []; for await (const c of zip(files)) out.push(c); return Buffer.concat(out) }
@@ -19,14 +19,15 @@ describe('ZIP', () => {
     expect(list.map(e => e.path)).toEqual(files.map(f => f.path))
     expect(await (await unzip(blob, list[0]!)).text()).toBe('một')
   })
-  it('chương trình unzip của máy đọc được, đủ cả mã kiểm', async () => {
+  it('chương trình ZIP của máy đọc được, đủ cả mã kiểm', async () => {
     const at = join(mkdtempSync(join(tmpdir(), 'zip-')), 'a.zip')
-    writeFileSync(at, await pack([file('a/b.txt', 'xin chào'), file('c.txt', 'x'.repeat(5000))]))
-    expect(execFileSync('unzip', ['-t', at], { encoding: 'utf8' })).toContain('No errors')
+    const buf = await pack([file('a/b.txt', 'xin chào'), file('c.txt', 'x'.repeat(5000))]); writeFileSync(at, buf)
+    expect(zipOk(at)).toBe(true); expect(zipRead(at, 'a/b.txt').toString()).toBe('xin chào')
+    buf[buf.indexOf('xin chào')]! ^= 1; writeFileSync(at, buf); expect(zipOk(at)).toBe(false) // sai một bit là phải biết
   })
   it('đọc ZIP có nén do chương trình khác tạo', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'zip-')); writeFileSync(join(dir, 'a.txt'), 'nén '.repeat(3000))
-    execFileSync('zip', ['-q', '-9', 'o.zip', 'a.txt'], { cwd: dir })
+    makeZip(join(dir, 'o.zip'), dir, ['a.txt'])
     const blob = new Blob([readFileSync(join(dir, 'o.zip'))]), [e] = await readZip(blob)
     expect(e!.method).toBe(8); expect(await (await unzip(blob, e!)).text()).toBe('nén '.repeat(3000))
   })

@@ -22,6 +22,7 @@ export default defineEventHandler(async (event) => {
   // was: để hoàn tác, trình duyệt giữ và gửi lại nguyên vẹn
   const was = b.do === 'move' || b.do === 'place' || b.do === 'date' ? must(await s.db.rpc('before_edit', { ids: b.ids, target: b.do === 'move' ? b.reel ?? null : null })) : undefined
   if (b.do === 'date') return { count: must(await s.db.rpc('set_day', { ids: b.ids, new_day: b.date })) as number, was }
+  if (b.do === 'place') return { count: must(await s.db.rpc('set_place', { ids: b.ids, new_place: b.place })) as number, was }
   if (b.do === 'move') return { was, reelId: must(await s.db.rpc('move_to_reel', { ids: b.ids, target: b.reel ?? null, new_title: b.title ?? null })) as string }
   if (b.do === 'recall') return must(await s.db.rpc('set_recall', { ids: b.ids, wanted: b.recall })) as RecallChange
   if (b.do === 'purge') return purge(s.coupleId, b.ids)
@@ -35,6 +36,6 @@ export default defineEventHandler(async (event) => {
     }
     return { count, purging }
   }
-  const set = b.do === 'delete' ? { deleted_at: new Date().toISOString() } : { place: b.place || null, place_from: b.place ? 'user' : null }
-  return { count: (await inParts(b.ids, async part => must(await s.db.from('memories').update(set).in('id', part).select('id')))).length, was }
+  const deleted_at = new Date().toISOString()
+  return { count: (await inParts(b.ids, async part => must(await s.db.from('memories').update({ deleted_at }).in('id', part).select('id')))).length }
 })
