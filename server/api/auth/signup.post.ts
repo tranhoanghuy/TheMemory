@@ -6,6 +6,7 @@ export default defineEventHandler(async (event) => {
   if (!b.success) throw fail(422, 'bad_form')
   const db = userDb(event), { email, password, name, invite } = b.data
   fits(password)
+  needInvite(invite) // chặn trước khi tạo tài khoản
   if (invite && !(await db.rpc('invite_from', { token: invite })).data) throw fail(409, 'bad_invite')
   const { data, error } = await db.auth.signUp({ email, password, options: { data: { name } } })
   if (error) {
