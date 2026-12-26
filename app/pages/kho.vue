@@ -77,16 +77,16 @@ function pick(id: string, range: boolean, items: Slide[]) {
 }
 async function pickAll(id: string) { const all = await sections.get(id)!.everything(); picking.value = true; picked.value = new Set([...picked.value, ...all.map(m => m.id)]) }
 function stop() { picking.value = false; picked.value = new Set(); anchor = '' }
-/** Máy chủ nhận tối đa 500 tấm mỗi lần */
+/** Mỗi lượt gửi tối đa 500 tấm. Riêng chuyển cuộn đi trọn một lượt: được hết hoặc không tấm nào, nên bấm lại không sinh cuộn trùng tên. */
 let was: unknown[] = []
 async function bulk(body: Record<string, unknown>, only?: string[]) {
-  const ids = only ?? [...picked.value]
+  const ids = only ?? [...picked.value], step = body.do === 'move' ? 20000 : 500
   let done = 0
   busy.value = true
   let last: { reelId?: string, was?: unknown } = {}
   was = []
   try {
-    for (let i = 0; i < ids.length; i += 500) { last = await $fetch('/api/memories/bulk', { method: 'POST', body: { ...body, ...(last.reelId ? { reel: last.reelId } : {}), ids: ids.slice(i, i + 500) } }); if (last.was) was.unshift(last.was); done = Math.min(i + 500, ids.length) }
+    for (let i = 0; i < ids.length; i += step) { last = await $fetch('/api/memories/bulk', { method: 'POST', body: { ...body, ...(last.reelId ? { reel: last.reelId } : {}), ids: ids.slice(i, i + step) } }); if (last.was) was.unshift(last.was); done = Math.min(i + step, ids.length) }
     if (!only) stop() // hoàn tác thì giữ nguyên những tấm đang chọn dở
     await renew(); return true
   }

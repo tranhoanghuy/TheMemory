@@ -2,16 +2,18 @@ import { z } from 'zod'
 import type { RecallChange } from '#shared/types/api'
 
 const ids = z.array(z.uuid()).min(1).max(500)
+/** Chuyển cuộn thì làm trọn trong một giao dịch: chia lượt mà đứt giữa chừng, bấm lại sẽ sinh thêm một cuộn cùng tên */
+const MOVE_MAX = 20000
 const Body = z.discriminatedUnion('do', [
   z.object({ do: z.literal('delete'), ids }), z.object({ do: z.literal('restore'), ids }), z.object({ do: z.literal('purge'), ids }),
   z.object({ do: z.literal('place'), ids, place: z.string().trim().max(120) }),
   z.object({ do: z.literal('date'), ids, date: z.iso.date().refine(d => d >= '1900-01-01') }),
   z.object({ do: z.literal('back'), was: z.object({
-    items: z.array(z.object({ id: z.uuid(), reel: z.uuid().nullable(), place: z.string().max(120).nullable(), place_from: z.enum(['gps', 'user']).nullable(), taken_at: z.string().max(40).nullable(), taken_from: z.string().max(20).nullable() })).min(1).max(500),
-    reels: z.array(z.object({ id: z.uuid(), kind: z.enum(['auto', 'undated']), title: z.string().max(80).nullable(), pinned: z.boolean(), by_hand: z.boolean(), cover: z.uuid().nullable().optional() })).max(501),
+    items: z.array(z.object({ id: z.uuid(), reel: z.uuid().nullable(), place: z.string().max(120).nullable(), place_from: z.enum(['gps', 'user']).nullable(), taken_at: z.string().max(40).nullable(), taken_from: z.string().max(20).nullable() })).min(1).max(MOVE_MAX),
+    reels: z.array(z.object({ id: z.uuid(), kind: z.enum(['auto', 'undated']), title: z.string().max(80).nullable(), pinned: z.boolean(), by_hand: z.boolean(), cover: z.uuid().nullable().optional() })).max(MOVE_MAX + 1),
   }) }),
   z.object({ do: z.literal('recall'), ids, recall: z.boolean() }),
-  z.object({ do: z.literal('move'), ids, reel: z.uuid().optional(), title: z.string().trim().max(80).optional() }),
+  z.object({ do: z.literal('move'), ids: z.array(z.uuid()).min(1).max(MOVE_MAX), reel: z.uuid().optional(), title: z.string().trim().max(80).optional() }),
 ])
 /** Sửa nhiều tấm một lần. RLS vẫn lọc: mã của người khác lọt vào danh sách cũng không có tác dụng. */
 export default defineEventHandler(async (event) => {
