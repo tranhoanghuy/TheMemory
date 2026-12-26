@@ -27,6 +27,8 @@ const title = computed(() => {
 /** Tấm lỗi lên đầu, rồi đang tải, rồi đang chờ, xong thì xuống cuối */
 const order: Record<JobState, number> = { failed: 0, offline: 1, sending: 1, developing: 1, waiting: 2, duplicate: 3, done: 4 }
 const sorted = computed(() => onlyBad.value && count('failed') ? jobs.value.filter(j => j.state === 'failed') : [...jobs.value].sort((a, b) => order[a.state] - order[b.state]))
+/** Ảnh chụp nhiều dịp nằm ở nhiều cuộn, mà bàn chỉ bày một cuộn: nói rõ để khỏi tưởng mất ảnh */
+const reels = computed(() => new Set(jobs.value.filter(j => j.state === 'done' && j.reelId).map(j => j.reelId)).size)
 const lastReel = computed(() => jobs.value.findLast(j => j.reelId)?.reelId)
 const status = (j: Job) => ({
   waiting: 'Đang chờ', sending: `Đang gửi, ${percent(j)}%`, offline: `Mất mạng ở ${percent(j)}%. Có mạng sẽ gửi tiếp.`,
@@ -58,6 +60,7 @@ const status = (j: Job) => ({
       <p v-if="sorted.length > SHOWN" class="awake">Và {{ sorted.length - SHOWN }} tấm nữa trong hàng.</p>
     </template>
       <p v-if="!active && !reading && count('done') && me?.people?.length === 1" class="awake">Kho này mới có mình bạn. <NuxtLink to="/settings">Mời người ấy vào cùng</NuxtLink></p>
+      <p v-if="!active && !reading && reels > 1" class="awake">Ảnh được xếp vào {{ reels }} cuộn theo ngày chụp. <NuxtLink to="/kho">Xem đủ trong Kho phim</NuxtLink></p>
       <p v-if="oops" class="awake" role="alert">{{ oops }}</p>
       <footer v-if="!active && !reading">
         <button v-if="small && count('failed')" type="button" class="btn dark" @click="small = false; onlyBad = true">Xem tấm lỗi</button>

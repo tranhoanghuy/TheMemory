@@ -39,6 +39,8 @@ async function invite() {
   finally { busy.value = false }
 }
 async function copy() { try { await navigator.clipboard.writeText(link.value); copied.value = true } catch { error.value = 'Máy không cho chép tự động. Bôi đen đường dẫn rồi chép tay.' } }
+const canSend = ref(false); onMounted(() => { canSend.value = !!navigator.share })
+async function send() { try { await navigator.share({ title: 'Lời mời vào kho kỷ niệm', url: link.value }) } catch (e) { if ((e as Error).name !== 'AbortError') error.value = 'Máy chưa gửi được. Chép đường dẫn rồi gửi tay nhé.' } }
 const changing = ref(false), current = ref(''), next = ref(''), passBusy = ref(false), passTold = ref(''), passBad = ref(''), outBad = ref(''), outBusy = ref(false)
 async function change() {
   passBusy.value = true; passTold.value = passBad.value = ''
@@ -104,7 +106,7 @@ watch([use, useBad, hush], async () => { if (moved || !location.hash) return; aw
               <button v-if="!link" type="button" class="btn main" :disabled="busy" @click="invite">Tạo lời mời</button>
               <div v-else class="full">
                 <label for="link">Gửi đường dẫn này cho người ấy. Dùng được một lần, trong 7 ngày.</label>
-                <div class="row"><input id="link" class="field" readonly :value="link" @focus="($event.target as HTMLInputElement).select()"><button type="button" class="btn" @click="copy">{{ copied ? 'Đã chép' : 'Chép đường dẫn' }}</button></div>
+                <div class="row"><input id="link" class="field" readonly :value="link" @focus="($event.target as HTMLInputElement).select()"><button v-if="canSend" type="button" class="btn main" @click="send">Gửi lời mời</button><button type="button" class="btn" @click="copy">{{ copied ? 'Đã chép' : 'Chép đường dẫn' }}</button></div>
               </div>
             </template>
             <p v-if="error" class="error full" role="alert">{{ error }}</p>

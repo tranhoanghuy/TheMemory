@@ -44,6 +44,7 @@ const action = computed(() => busy.value ? 'Đợi một chút' : from.value ? `
   <main class="door">
     <div class="paper">
       <h1>{{ title }}</h1>
+      <p v-if="!fresh && !joining && !renewed" class="tip">Nơi hai người giữ chung ảnh, video và thư của mình.</p>
       <p v-if="renewed" class="say" role="status">Đã đặt mật khẩu mới. Đăng nhập lại bằng mật khẩu đó nhé.</p>
       <p v-if="problem" class="error" role="alert">{{ problem }}</p>
       <div v-if="confirm" role="status"><p>Đã gửi thư tới {{ email }}. Mở thư, bấm đường dẫn xác nhận, rồi quay lại đây đăng nhập.</p><button type="button" class="btn main" @click="confirm = false; fresh = false">Tôi đã xác nhận</button></div>

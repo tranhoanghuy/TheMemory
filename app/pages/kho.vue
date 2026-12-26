@@ -255,7 +255,7 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
       <form class="day" @submit.prevent="setDay"><label for="many-day">Ngày chụp, giờ của từng tấm giữ nguyên</label><input id="many-day" v-model="day" class="field" type="date" min="1900-01-01" required><button class="btn save" :disabled="busy">Lưu ngày chụp</button></form>
       <form @submit.prevent="setPlace"><label for="many-place">Nơi chụp</label><input id="many-place" v-model="place" class="field" maxlength="120" autocomplete="off"><button class="btn save" :disabled="busy">Lưu nơi chụp</button></form>
     </SheetDialog>
-    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @share="shareSheet?.open([$event.id])" @remove="remove" @lifted="lifted = $event" @closed="closed" />
+    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @patch="saved" @share="shareSheet?.open([$event.id])" @remove="remove" @lifted="lifted = $event" @closed="closed" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
     <UploadGate ref="gate" /><UploadTray @see="router.push({ path: '/', query: { cuon: $event } })" /><UndoNotice ref="notice" /><ShareSheet ref="shareSheet" />
     <MainNav :calm="!reels?.length" @add="gate?.pick()" />

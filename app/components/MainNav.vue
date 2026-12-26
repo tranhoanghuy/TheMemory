@@ -12,7 +12,7 @@ onMounted(() => document.addEventListener('visibilitychange', back)); onBeforeUn
 
 <template>
   <nav class="main-nav" aria-label="Điều hướng chính">
-    <NuxtLink to="/" :class="{ on: on('/') }">Bàn sáng</NuxtLink><NuxtLink to="/kho" :class="{ on: on('/kho') }">Kho phim</NuxtLink>
+    <NuxtLink to="/" :class="{ on: on('/') }">Bàn sáng</NuxtLink><NuxtLink to="/chuyen-di" :class="{ on: route.path.startsWith('/chuyen-di') }">Chuyến đi</NuxtLink><NuxtLink to="/kho" :class="{ on: on('/kho') }">Kho phim</NuxtLink>
     <button type="button" class="thumb" :class="{ red }" @click="$emit('add')">Thêm ảnh</button><NuxtLink to="/thu" :class="{ on: on('/thu') }"><span>Thư<LetterDue short /></span></NuxtLink>
     <NuxtLink to="/settings" :class="{ on: on('/settings') }">Cài đặt</NuxtLink><button type="button" class="wide end" :class="{ red }" @click="$emit('add')">Thêm ảnh</button>
   </nav>
@@ -31,6 +31,6 @@ onMounted(() => document.addEventListener('visibilitychange', back)); onBeforeUn
 }
 @media (max-width: 760px) {
   .main-nav { bottom: 0; display: flex; padding-inline: 2px; height: calc(56px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--film-rim); }
-  .main-nav > * { flex: 1 1 auto; margin: 5px 1px; min-width: 44px; } .main-nav > .wide { display: none; }
+  .main-nav > * { flex: 1 1 auto; margin: 5px 0; min-width: 44px; font-size: .8125rem; } .main-nav > .wide { display: none; }
 }
 </style>

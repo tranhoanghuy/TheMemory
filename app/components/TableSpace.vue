@@ -3,7 +3,7 @@ import type { LightTable, PhotoViewer, SheetDialog } from '#components'
 
 /** Bàn sáng: bày phim, soi, nhấc lên xem. Dùng chung cho trang thật và /demo. */
 const props = defineProps<{ items: Slide[], title: string, subtitle: string, together?: string, storeKey: string, names: string[], me?: 0 | 1, inset?: number, phone?: boolean, waiting?: boolean }>()
-const emit = defineEmits<{ busy: [on: boolean], note: [m: Slide], edit: [m: Slide], like: [m: Slide], share: [m: Slide], remove: [m: Slide], intro: [] }>()
+const emit = defineEmits<{ busy: [on: boolean], note: [m: Slide], edit: [m: Slide], like: [m: Slide], patch: [m: Slide], share: [m: Slide], remove: [m: Slide], intro: [] }>()
 
 const table = useTemplateRef<InstanceType<typeof LightTable>>('table')
 const viewer = useTemplateRef<InstanceType<typeof PhotoViewer>>('viewer')
@@ -115,7 +115,7 @@ onBeforeUnmount(() => removeEventListener('keydown', key))
         <button type="button" class="btn" @click="toggleLight">{{ theme === 'dark' ? 'Bật đèn bàn' : 'Vào phòng tối' }}</button>
       </div>
     </SheetDialog>
-    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me" :origin="origin" @note="emit('note', $event)" @edit="emit('edit', $event)" @like="emit('like', $event)" @share="emit('share', $event)" @remove="emit('remove', $event)" @lifted="lifted = $event; emit('busy', !!$event)" @closed="closed" />
+    <PhotoViewer ref="viewer" :items="items" :names="names" :me="me" :origin="origin" @note="emit('note', $event)" @edit="emit('edit', $event)" @like="emit('like', $event)" @patch="emit('patch', $event)" @share="emit('share', $event)" @remove="emit('remove', $event)" @lifted="lifted = $event; emit('busy', !!$event)" @closed="closed" />
     <TableIntro @done="introDone" />
   </main>
 </template>

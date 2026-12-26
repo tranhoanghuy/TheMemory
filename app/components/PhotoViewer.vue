@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { animate, motionValue } from 'motion-v'
-import type { SheetDialog } from '#components'
+import type { PhotoTalk, SheetDialog } from '#components'
+import type { MarkKind } from '#shared/types/api'
 
 export interface Origin { cx: number, cy: number, w: number, h: number, tilt: number, mount: number }
 const props = defineProps<{ items: Slide[], names: string[], me?: 0 | 1, back?: string, origin: (id: string) => Origin | null }>()
-const emit = defineEmits<{ lifted: [id: string | null], closed: [id: string], note: [m: Slide], edit: [m: Slide], like: [m: Slide], share: [m: Slide], remove: [m: Slide] }>()
+const emit = defineEmits<{ lifted: [id: string | null], closed: [id: string], note: [m: Slide], edit: [m: Slide], like: [m: Slide], patch: [m: Slide], share: [m: Slide], remove: [m: Slide] }>()
 
 const dialog = useTemplateRef<HTMLDialogElement>('dialog')
 const stage = useTemplateRef<HTMLElement>('stage')
@@ -29,8 +30,27 @@ const broken = ref(false)
 /** Vẽ xong thì nét sáp mờ đi, không nằm mãi trên mặt người; nút Yêu thích giữ trạng thái */
 const marked = ref(''); let unmark = 0
 function like(m: Slide) { clearTimeout(unmark); marked.value = m.favorite ? '' : m.id; unmark = window.setTimeout(() => { marked.value = '' }, 1150); emit('like', m) }
+/** Dấu bút sáp: vẽ ngay dưới tay, hỏng thì trả lại. Bấm lại dấu đang có là lau đi. */
+const talk = useTemplateRef<InstanceType<typeof PhotoTalk>>('talk'), oops = ref('')
+const mineOf = (m: Slide) => m.marks?.find(v => v.by === props.me)?.mark ?? null
+const touched = new Map<string, Slide>() // bản mới nhất của tấm vừa sửa, để lượt gửi về muộn vẫn sửa được khi tấm đã ra khỏi dãy đang lướt
+function patch(id: string, change: (m: Slide) => Slide) { const m = props.items.find(v => v.id === id) ?? touched.get(id); if (m) { const next = change(m); touched.set(id, next); emit('patch', next) } }
+/** Mỗi tấm gửi một lượt một. sure: dấu kho đã nhận; want: lần chọn cuối, đang gửi thì chờ xong mới gửi tiếp. */
+const drawing = new Map<string, { sure: MarkKind | null, want: MarkKind | null }>()
+async function draw(m: Slide, kind: MarkKind) {
+  const was = mineOf(m), want = was === kind ? null : kind, line = drawing.get(m.id)
+  oops.value = ''; patch(m.id, v => withMark(v, props.me!, want))
+  if (line) { line.want = want; return }
+  const q = { sure: was, want }; drawing.set(m.id, q)
+  try {
+    while (q.want !== q.sure) { const mark = q.want; await $fetch(`/api/memories/${m.id}/mark`, { method: 'PUT', body: { mark } }); q.sure = mark }
+  }
+  catch (e) { patch(m.id, v => withMark(v, props.me!, q.sure)); if (item.value?.id === m.id) oops.value = say(e) }
+  finally { drawing.delete(m.id) }
+}
+function openTalk(m: Slide) { touched.set(m.id, m); talk.value?.open() }
 const real = ref<{ w: number, h: number } | null>(null), still = ref(''), others = useTemplateRef<InstanceType<typeof SheetDialog>>('others')
-watch(index, () => { broken.value = false; real.value = null; still.value = ''; void poster() })
+watch(index, () => { broken.value = false; oops.value = ''; real.value = null; still.value = ''; void poster() })
 /** Mạng chậm thì thấy ngay một khung hình, không phải ô xám */
 async function poster() {
   const m = item.value
@@ -289,7 +309,13 @@ defineExpose({ open, close: () => close() })
       <div class="info fade">
         <h2>{{ longDate(item.date) }}</h2>
         <p v-if="item.place || me !== undefined" class="where">{{ item.place ?? 'Chưa rõ nơi chụp' }}<template v-if="!item.notes.length">. Chưa ai viết gì cho tấm này.</template></p>
-        <div v-if="me !== undefined" class="fix"><button v-if="!item.notes.some(n => n.by === me)" type="button" class="btn" @click="emit('note', item)">Viết ghi chú</button><button type="button" class="btn" @click="emit('edit', item)">Sửa ngày, nơi chụp</button></div>
+        <p v-if="oops" role="alert">{{ oops }}</p>
+        <p v-else-if="item.marks?.length" class="drawn">{{ item.marks.map(k => `${names[k.by]}: ${markName(k.mark)}`).join('. ') }}</p>
+        <div v-if="me !== undefined" class="hands"><div class="react">
+          <button v-for="k in MARKS" :key="k.kind" type="button" class="btn mark" :aria-pressed="mineOf(item) === k.kind" :aria-label="k.name" :title="k.name" @click="draw(item, k.kind)"><MarkGlyph :kind="k.kind" /></button>
+          <button type="button" class="btn" @click="openTalk(item)">Bình luận{{ item.talk ? `, ${item.talk}` : '' }}</button>
+        </div>
+        <div class="fix"><button v-if="!item.notes.some(n => n.by === me)" type="button" class="btn" @click="emit('note', item)">Viết ghi chú</button><button type="button" class="btn" @click="emit('edit', item)">Sửa ngày, nơi chụp</button></div></div>
         <p v-if="item.film">Đây là vài khung hình từ một video. Người gửi chỉ chia sẻ hình, không kèm video.</p>
         <p v-if="item.credit" class="credit">Ảnh mẫu: <a :href="item.credit.url" target="_blank" rel="noreferrer">{{ item.credit.author }}, Unsplash</a></p>
       </div>
@@ -303,6 +329,7 @@ defineExpose({ open, close: () => close() })
       </div>
     </template>
   </dialog>
+  <PhotoTalk v-if="me !== undefined" ref="talk" :item="item" :names="names" :me="me" @count="(id, n) => patch(id, v => v.talk === n ? v : { ...v, talk: n })" />
   <SheetDialog v-if="me !== undefined" ref="others" title="Việc khác">
     <div v-if="item" class="others" @click.capture="others?.close()">
       <button type="button" class="btn" @click="emit('share', item)">Chia sẻ tấm này</button>
@@ -345,7 +372,8 @@ defineExpose({ open, close: () => close() })
 .note p { font: var(--text-note); overflow-wrap: anywhere; }
 .info { grid-area: 3 / 2; padding-top: 18px; }
   .info { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: center; gap: 0 32px; align-content: start; }
-.info > * { grid-column: 1; } .fix { grid-area: 1 / 2 / 3 / 3 !important; align-self: center; display: flex; gap: 8px; } @media (min-width: 1024px) and (max-width: 1279px) { .info { grid-column: 1 / 4; } }
+.info > * { grid-column: 1; } .info { grid-template-rows: repeat(3, auto) 1fr; } .hands { grid-area: 1 / 2 / 5 / 3 !important; display: grid; gap: 8px; align-content: start; } .react { display: flex; gap: 8px; } .mark { padding: 0 9px; } .mark[aria-pressed="true"] { background: var(--glass); color: var(--wax); border-color: var(--wax); box-shadow: inset 0 0 0 1px var(--wax); } .mark[aria-pressed="true"]:focus-visible { box-shadow: var(--focus); }
+.fix { display: flex; gap: 8px; } @media (min-width: 1024px) and (max-width: 1279px) { .info { grid-column: 1 / 4; } }
 .info p { color: var(--ink-soft); }
 .credit { font: var(--text-small); } .credit a { text-decoration: underline; text-underline-offset: 3px; }
 .film { grid-area: 4 / 1 / 5 / 4; margin: 0 -48px; --mm: 3px; background: var(--film); height: var(--film-h); }
@@ -369,7 +397,7 @@ defineExpose({ open, close: () => close() })
   .bar { justify-self: stretch; justify-content: space-between; } .step { grid-area: 3 / 1; justify-self: stretch; justify-content: space-between; padding: 10px 12px 0; } .bar .btn { padding: 0 10px; } .like svg { display: none; } .like[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--wax); }
   .stage, .film-play { grid-area: 2 / 1; }
   .words { grid-area: 4 / 1; display: flex; flex-direction: column; min-height: 0; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; position: relative; z-index: 2; }
-  .info { grid-template-columns: minmax(0, 1fr); } .fix { grid-area: auto / 1 / auto / 2 !important; margin-top: 10px; flex-wrap: wrap; }
+  .info { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; } .hands { grid-area: auto / 1 / auto / 2 !important; margin-top: 10px; } .react .btn:last-child { flex: 1; padding: 0 8px; } .fix { flex-wrap: wrap; }
   .words > * { flex: none; } .info { order: -1; padding: 14px 16px 0; }
   .note { padding: 14px 16px 0; align-self: stretch; max-height: none; } .note > p { overflow: visible; } .note:empty { display: none; }
   .note h3 { margin-bottom: 2px; } .note p { font-size: 1.1875rem; line-height: 1.4; }
