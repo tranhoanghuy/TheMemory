@@ -51,7 +51,9 @@ const going = computed(() => { const i = data.value?.days.findIndex(d => d.day =
 
 /* Ảnh mới về thì bày thêm lên bàn, nhưng không đụng vào bàn khi đang xem một tấm */
 let busy = false, stale = false, timer = 0
-function renew() { clearTimeout(timer); timer = window.setTimeout(() => { if (busy) stale = true; else void refresh() }, 600) }
+const doneNow = () => jobs.value.filter(j => j.state === 'done').map(j => j.key), laid = ref(doneNow()) // tấm tráng xong đã được bày rồi: bàn có trống lại thì cũng không phải đang chờ nó
+async function lay() { const keys = doneNow(); await refresh(); laid.value = keys }
+function renew() { clearTimeout(timer); timer = window.setTimeout(() => { if (busy) stale = true; else void lay() }, reel.value ? 600 : 0) } // bàn còn trống thì bày ngay
 watch(arrivals, () => { renew(); void reroll() })
 function hold(on: boolean) { busy = on; if (!on && stale) { stale = false; renew() } }
 onBeforeUnmount(() => clearTimeout(timer))
@@ -89,7 +91,8 @@ async function remove(m: Slide) {
     catch (e) { notice.value?.show(say(e)) }
   })
 }
-const first = computed(() => jobs.value.find(j => ['sending', 'developing', 'offline'].includes(j.state)) ?? null)
+const first = computed(() => jobs.value.find(j => ['sending', 'developing', 'offline'].includes(j.state)) ?? jobs.value.findLast(j => j.state === 'done' && !laid.value.includes(j.key)) ?? null) // tráng xong thì giữ tấm đó trong khung tới lúc bàn bày ra
+const told = ref(false) // đã báo xong chuyện mới của người kia thì mới gợi chuyện cũ
 async function reveal(id: string) { await reroll(); await see(id) }
 async function see(id: string) { if (route.query.cuon === id) await refresh(); else await go({ cuon: id }) }
 </script>
@@ -105,7 +108,7 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     <TableSpace
       v-else ref="space" :items="items" :names="names" :me="me?.slot" :title="reel ? reelTitle(reel) : 'Bàn sáng'" :subtitle="subtitle" :together="together" :aria-busy="status === 'pending'" :waiting="moving"
       :store-key="`${reel?.id}:${data?.day ?? ''}:${data?.from ?? 0}`"   :phone="small" :inset="(data && data.days.length > 1 ? 62 : 0) + (rolls.length ? 56 : 0)"
-      @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @share="shareSheet?.open([$event.id])" @remove="remove"
+      @busy="hold" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @patch="saved" @share="shareSheet?.open([$event.id])" @remove="remove"
     >
       <template #top>
         <button v-if="reel" type="button" class="btn" @click="drawer?.open()">Đổi cuộn</button>
@@ -123,12 +126,12 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
           <RollBar v-if="rolls.length" :rolls="rolls" :names="names" :me="me?.slot" :today="today()" @see="reveal" />
           <button type="button" class="film-scale" @click="gate?.pick()">
             <DevelopFrame v-if="first" :job="first" class="hole" /><span v-else class="hole" />
-            <strong>{{ first ? `Đang tráng, ${percent(first)}%` : 'Tấm đầu tiên của hai đứa' }}</strong>
+            <strong>{{ first?.state === 'done' ? 'Đang bày lên bàn' : first ? `Đang tráng, ${percent(first)}%` : 'Tấm đầu tiên của hai đứa' }}</strong>
           </button>
           <div class="ask">
             <p v-if="together" class="together">{{ together }}</p>
             <button type="button" class="btn main" @click="gate?.pick()">Thêm ảnh</button>
-            <p>Hoặc kéo ảnh, video thả vào đây, hoặc dán. Ngày và nơi chụp sẽ tự điền từ tệp.</p>
+            <p>{{ small ? 'Chọn nhiều tấm một lần cũng được.' : 'Hoặc kéo ảnh, video thả vào đây, hoặc dán.' }} Ngày và nơi chụp sẽ tự điền từ tệp.</p>
           </div>
         </div>
       </template>
@@ -138,7 +141,8 @@ async function see(id: string) { if (route.query.cuon === id) await refresh(); e
     <UploadTray @see="see" />
     <ReelDrawer ref="drawer" :current="reel" @pick="go({ cuon: $event })" @changed="refresh()" @forget="forgetReel" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
-    <RecallCard v-if="!route.query.cuon && !jobs.length" :names="names" :today="today()" @see="go({ cuon: $event })" @hidden="forget" @hidden-reel="forgetReel" />
+    <NewsCard :names="names" :held="!!jobs.length" @see="see" @clear="told = true" />
+    <RecallCard v-if="told && !route.query.cuon && !jobs.length" :names="names" :today="today()" @see="go({ cuon: $event })" @hidden="forget" @hidden-reel="forgetReel" />
     <ShareSheet ref="shareSheet" />
     <MainNav :calm="!reel" @add="gate?.pick()" />
     <UndoNotice ref="notice" />

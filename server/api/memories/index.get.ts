@@ -26,7 +26,9 @@ export default defineEventHandler(async (event): Promise<{ items: (Memory & { de
     const rows = must(await s.db.from('memories').select(MEMORY_COLS).in('id', hits.map(h => h.id))), at = new Map(rows.map(r => [r.id, r]))
     return { items: await wrap(hits.map(h => at.get(h.id)).filter(Boolean)), total: Number(hits[0]!.total) }
   }
-  const rows = must(await s.db.from('memories').select(`${MEMORY_COLS}, reel_items!inner(reel_id)`).eq('reel_items.reel_id', uuid(q.reel)).eq('status', 'ready').is('deleted_at', null)
-    .order('taken_at', { nullsFirst: false }).order('created_at').order('id').range(from, from + size - 1))
+  let list = s.db.from('memories').select(`${MEMORY_COLS}, reel_items!inner(reel_id)`).eq('reel_items.reel_id', uuid(q.reel)).eq('status', 'ready').is('deleted_at', null)
+  if (q.ngay === 'chua-ro') list = list.is('taken_at', null)
+  else if (/^\d{4}-\d\d-\d\d$/.test(String(q.ngay))) list = list.gte('taken_at', `${q.ngay}T00:00:00`).lte('taken_at', `${q.ngay}T23:59:59.999`)
+  const rows = must(await list.order('taken_at', { nullsFirst: false }).order('created_at').order('id').range(from, from + size - 1))
   return { items: await wrap(rows), total: rows.length }
 })

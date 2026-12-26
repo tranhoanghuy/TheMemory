@@ -123,6 +123,8 @@ npm test
 npm run test:api                                         # API, phân quyền, tải tiếp
 node tests/app.mjs                                       # các việc chính trên trình duyệt
 node tests/kho.mjs                                       # Kho phim
+node tests/chuyen-di.mjs                                 # Chuyến đi, bình luận, dấu bút sáp
+node tests/moi-tu.mjs                                    # Báo tin mới từ người kia
 node tests/video.mjs                                     # thêm và phát video
 node --env-file=.env.local tests/thu.mjs                   # thư hẹn ngày
 node --env-file=.env.local tests/cho.mjs   # cuộn phim chờ tráng, hai người

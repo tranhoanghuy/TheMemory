@@ -1,5 +1,9 @@
 /** Hình dạng dữ liệu đi giữa máy chủ và trình duyệt */
 export interface Note { by: 0 | 1, text: string }
+/** Dấu bút sáp: thích lắm, đáng nhớ, buồn cười, ôi trời */
+export type MarkKind = 'love' | 'star' | 'laugh' | 'wow'
+export interface Mark { by: 0 | 1, mark: MarkKind }
+export interface Comment { id: string, by: 0 | 1, text: string, at: string }
 export interface Memory {
   id: string
   w: number, h: number
@@ -11,6 +15,9 @@ export interface Memory {
   by: 0 | 1
   notes: Note[]
   favorite: boolean
+  marks?: Mark[]
+  /** Số lời bình luận */
+  talk?: number
   /** Có thì đây là video; w, h, sm, hi là của đoạn phim ghép từ vài khung hình */
   video?: { url: string, seconds: number | null } | null
   credit?: { author: string, url: string } | null
@@ -23,9 +30,13 @@ export interface Me {
   /** Ngày quen nhau, và hôm nay là ngày thứ mấy (chính ngày quen là ngày thứ 1, theo giờ Việt Nam). null: chưa nhập */
   since?: string | null, day?: number | null
 }
+/** Việc người kia làm từ lần mình xem trước. until: mốc của lượt hỏi này. photos, wrote là tổng; added, notes chỉ là vài mục mới nhất. */
+export interface NewsItem { memory: Memory, reelId: string | null }
+export interface News { by: 0 | 1, until: string, joined: boolean, photos: number, wrote: number, talked: number, marked: number, added: NewsItem[], notes: (NewsItem & { text: string })[], comments: (NewsItem & { text: string })[], marks: (NewsItem & { mark: MarkKind })[] }
 export interface ReelInfo { id: string, kind: 'auto' | 'undated', title: string | null, pinned: boolean, total: number, videos: number, first: string | null, last: string | null, place: string | null, cover?: string }
 export type ReelReason = 'pinned' | 'this_day' | 'latest' | 'chosen'
 export interface ReelDay { day: string | null, total: number }
+export interface Trip { reel: ReelInfo, days: ReelDay[] }
 /** picked: cuộn dài hơn sức chứa của bàn nên chỉ bày tấm tiêu biểu */
 export interface ReelPage { reel: ReelInfo | null, reason: ReelReason, days: ReelDay[], day: string | null, picked: boolean, from: number, total: number, items: Memory[] }
 export interface LetterInfo { id: string, by: 0 | 1, opensOn: string, days: number, opened: boolean }

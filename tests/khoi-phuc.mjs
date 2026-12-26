@@ -77,6 +77,8 @@ try {
   const late = await send(await pic('2023:01:02')), dying = await send(await pic('2022:01:02')), held = [await send(await pic('2025:06:01')), await send(await pic('2025:06:01'))], half = await send(await pic('2025:07:01'), { finish: false })
   await an('PUT', `/api/memories/${ids[0]}/note`, { text: 'Quên mang ô.' }); await binh('PUT', `/api/memories/${ids[0]}/note`, { text: 'Mà vui.' }); await an('PATCH', `/api/memories/${ids[1]}`, { favorite: true, recall: false, place: 'Lăng Cô' })
   const hue = (await an('GET', '/api/reels')).data.find(r => r.first?.startsWith('2024')); await an('PATCH', `/api/reels/${hue.id}`, { title: 'Huế, tháng Ba', pinned: true })
+  await an('POST', `/api/memories/${ids[0]}/comments`, { text: 'Nhớ chỗ này không?' }); await binh('POST', `/api/memories/${ids[0]}/comments`, { text: 'Nhớ chứ.' }); await binh('PUT', `/api/memories/${ids[0]}/mark`, { mark: 'star' })
+  const inHue = (await an('GET', `/api/memories?reel=${hue.id}`)).data.items.at(-1).id; ok('đặt được bìa trước khi sao lưu', (await an('PATCH', `/api/reels/${hue.id}`, { cover: inHue })).status === 200)
   await an('POST', '/api/rolls', { ids: held }); await an('PUT', '/api/together', { since: '2023-08-11' }); await an('POST', '/api/shares', { ids: [ids[0]], title: 'Cho mẹ', days: 7 })
   const day = d => new Date(Date.now() + 7 * 3600e3 + d * 864e5).toISOString().slice(0, 10), voice = randomBytes(3000)
   const l1 = (await an('POST', '/api/letters', { kind: 'text', text: 'Thư đã tới ngày', opensOn: day(1) })).data.id, l2 = (await an('POST', '/api/letters', { kind: 'text', text: 'BÍ MẬT CHƯA TỚI NGÀY', opensOn: day(40) })).data.id
@@ -85,13 +87,13 @@ try {
   must(await db.from('letters').update({ opens_on: day(0) }).in('id', [l1, l3])); await an('GET', `/api/letters/${l1}`)
   // Những gì hai người thấy, bỏ link có chữ ký
   const strip = v => JSON.parse(JSON.stringify(v, (k, x) => typeof x === 'string' && x.startsWith('http') ? 'link' : x))
-  const look = async (call) => { const o = {}; for (const path of ['/api/me', '/api/reels', '/api/memories?size=120', '/api/letters', '/api/rolls']) o[path] = strip((await call('GET', path)).data); o.nam = (await call('GET', '/api/export')).data.years; o.thu = strip((await call('GET', `/api/letters/${l3 && l2}`)).status); return o }
+  const look = async (call) => { const o = {}; for (const path of ['/api/me', '/api/reels', '/api/memories?size=120', `/api/memories/${ids[0]}/comments`, '/api/letters', '/api/rolls']) o[path] = strip((await call('GET', path)).data); o.nam = (await call('GET', '/api/export')).data.years; o.thu = strip((await call('GET', `/api/letters/${l3 && l2}`)).status); return o }
   const before = [await look(an), await look(binh)]
   await A.stop()
   await an('GET', '/api/me').catch(() => {})
   // Đánh dấu sau khi tắt web, để lượt dọn tự động không chen vào
   const oldDay = new Date(Date.now() - 31 * 864e5).toISOString(); must(await db.from('memories').update({ deleted_at: oldDay }).eq('id', late)); must(await db.from('memories').update({ deleted_at: new Date().toISOString(), purging_at: new Date().toISOString() }).eq('id', dying))
-  const couple = must(await db.from('couples').select('id'))[0].id, sha = new Map(must(await db.from('memories').select('id, sha256').eq('status', 'ready')).map(m => [m.id, m.sha256])); await aws.fetch(`${base.S3_ENDPOINT}/${src}/${couple}/${dying}/hi.webp`, { method: 'DELETE' })
+  const couple = must(await db.from('couples').select('id'))[0].id, sha = new Map(must(await db.from('memories').select('id, sha256').eq('status', 'ready')).map(m => [m.id, m.sha256])), times = new Map(must(await db.from('memories').select('id, ready_at')).map(m => [m.id, m.ready_at])); await aws.fetch(`${base.S3_ENDPOINT}/${src}/${couple}/${dying}/hi.webp`, { method: 'DELETE' })
   // Hai tấm này không còn hiện trong kho
   for (const b of before) { b['/api/memories?size=120'].items = b['/api/memories?size=120'].items.filter(m => ![late, dying].includes(m.id)); b['/api/memories?size=120'].total -= 2; b['/api/reels'] = b['/api/reels'].filter(r => !/^202[23]/.test(r.first)); b.nam = b.nam.filter(y => ![2022, 2023].includes(y.year)) }
 
@@ -100,10 +102,10 @@ try {
   ok('sao lưu cả bản hiển thị, bỏ qua tấm đang xóa hẳn', b1.code === 0 && b1.out.includes('Bản hiển thị: chép mới 22') && !readdirSync(join(sao, 'tep', couple)).includes(dying), b1.all)
   ok('chạy lại không chép thừa, đối chiếu tốt', b2.out.includes('Chép mới 0 tệp') && b2.out.includes('chép mới 0,') && b3.code === 0 && !b3.out.includes('Thiếu'), b2.all + b3.all)
   const accounts = join(tmp, 'tai-khoan.sql'); sb('db', 'dump', '--local', '--data-only', '--schema', 'auth', '-f', accounts); ok('tệp tài khoản có người dùng', readFileSync(accounts, 'utf8').includes('INSERT INTO "auth"."users"'))
-  // Bản sao kiểu cũ: chưa có bản hiển thị, chưa có cột đánh dấu, chưa có bảng letter_views
+  // Bản sao kiểu cũ: chưa có bản hiển thị, chưa có cột đánh dấu và giờ vào kho, chưa có bảng letter_views
   cpSync(sao, cu, { recursive: true }); rmSync(join(cu, 'hien-thi.json')); for (const d of readdirSync(join(cu, 'tep', couple))) for (const s of ['sm', 'hi']) rmSync(join(cu, 'tep', couple, d, `${s}.webp`), { force: true })
   const newest = d => join(d, 'du-lieu', readdirSync(join(d, 'du-lieu')).sort().at(-1)), oldFile = newest(cu), j = JSON.parse(readFileSync(oldFile))
-  j.memories = j.memories.filter(m => m.id !== dying).map(({ purging_at: _, ...m }) => m); delete j.letter_views; j.letters.find(l => l.id === l1).opened_at = new Date().toISOString(); writeFileSync(oldFile, JSON.stringify(j))
+  j.memories = j.memories.filter(m => m.id !== dying).map(({ purging_at: _, ready_at: __, ...m }) => m); delete j.letter_views; j.letters.find(l => l.id === l1).opened_at = new Date().toISOString(); writeFileSync(oldFile, JSON.stringify(j))
   const b4 = await script('backup', src, [cu, '--verify']); ok('đối chiếu bản sao cũ: báo thiếu bản hiển thị, không báo mất ảnh gốc', b4.code === 0 && b4.out.includes('Thiếu bản hiển thị của 11 tấm') && !b4.err.includes('có vấn đề'), b4.all)
   const orig = join(sao, 'tep', couple, ids[5], 'original'), good = readFileSync(orig), flip = Buffer.from(good); flip[flip.length >> 1] ^= 255; writeFileSync(orig, flip); const b6 = await script('backup', src, [sao, '--verify']); writeFileSync(orig, good); ok('tệp gốc hỏng một byte thì phát hiện', b6.code === 1 && b6.err.includes('bản sao bị hỏng'), b6.all)
   const tape = join(sao, 'tep', couple, 'thu', l3), sound0 = readFileSync(tape); writeFileSync(tape, Buffer.from(sound0).fill(0, 1500, 1540)); const b7 = await script('backup', src, [sao, '--verify']); ok('thư ghi âm hỏng mà vẫn đúng dung lượng thì phát hiện', b7.code === 1 && b7.err.includes(l3), b7.all)
@@ -138,8 +140,9 @@ try {
   const sum = await rowsIn(), r6 = await script('restore', dst, [sao, '--apply']), r7 = await script('restore', dst, [sao, '--continue']); ok('chạy lần hai bị từ chối, không sinh bản trùng', r6.code === 1 && r6.err.includes('không trống') && r7.code === 1 && await rowsIn() === sum, r6.all + r7.all)
 
   /* ---------- mở web trên kho vừa khôi phục ---------- */
-  const check = async (b, port, label, views) => {
-    const back = must(await db.from('memories').select('id, status, purging_at')); ok(`${label}: đủ tấm, không có tấm tải dở hay đang xóa hẳn`, back.length === 11 && !back.some(m => [half, dying].includes(m.id)) && !must(await db.from('letters').select('id')).some(l => l.id === l4), back.length)
+  const check = async (b, port, label, views, old = false) => {
+    const back = must(await db.from('memories').select('id, status, purging_at, created_at, ready_at')); ok(`${label}: ảnh cũ không thành ảnh mới`, back.every(m => m.ready_at && m.ready_at === (old ? m.created_at : times.get(m.id))), back)
+    ok(`${label}: đủ tấm, không có tấm tải dở hay đang xóa hẳn`, back.length === 11 && !back.some(m => [half, dying].includes(m.id)) && !must(await db.from('letters').select('id')).some(l => l.id === l4), back.length)
     const wrongSha = []; for (const m of back) { const f = await aws.fetch(`${base.S3_ENDPOINT}/${b}/${couple}/${m.id}/original`); if (createHash('sha256').update(Buffer.from(await f.arrayBuffer())).digest('hex') !== sha.get(m.id)) wrongSha.push(m.id) } ok(`${label}: mã băm mọi tệp gốc khớp`, !wrongSha.length, wrongSha)
     const { U, stop } = await web(b, port), x = await person(), y = await person(), cx = caller(x, U), cy = caller(y, U)
     await x.goto(`${U}/login`); await x.waitForLoadState('networkidle'); await x.getByLabel('Email').fill(mails[0]); await x.getByLabel('Mật khẩu').fill(password); await x.locator('form button.main').first().click(); await x.waitForURL(`${U}/`); await cy('POST', '/api/auth/login', { email: mails[1], password })
@@ -159,7 +162,7 @@ try {
   wipe(); psql(readFileSync(accounts)); const dst2 = await bucket('cu'), r8 = await script('restore', dst2, [cu, '--apply'])
   ok('bản sao cũ: tạo lại ảnh từ tệp gốc, video dùng khung trống', r8.code === 0 && r8.out.includes('tạo lại 9 ảnh từ tệp gốc, 2 video dùng khung trống'), r8.all)
   const a = await (await aws.fetch(`${base.S3_ENDPOINT}/${dst2}/${couple}/${ids[2]}/hi.webp`)).arrayBuffer(); ok('ảnh tạo lại giống hệt lúc tải lên, kể cả ảnh xoay', Buffer.from(a).equals(readFileSync(join(sao, 'tep', couple, ids[2], 'hi.webp'))))
-  await check(dst2, 4322, 'bản sao cũ', () => true)
+  await check(dst2, 4322, 'bản sao cũ', () => true, true)
   await browser.close()
 }
 catch (e) { bad++; console.error(e) }

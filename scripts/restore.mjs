@@ -50,10 +50,12 @@ function choose(broken = new Set()) {
   out.memories = d.memories.filter(m => ready(m) && !m.purging_at && couple(m.couple_id) && !broken.has(m.id)).map(({ find_text: _, ...m }) => m.roll_id && !roll(m.roll_id) ? { ...m, roll_id: null, waiting: false } : m)
   const memory = has(out.memories); out.reel_items = d.reel_items.filter(r => memory(r.memory_id))
   const used = has(out.reel_items, 'reel_id'), had = has(d.reel_items, 'reel_id')
-  out.reels = d.reels.filter(r => couple(r.couple_id) && (used(r.id) || !had(r.id))) // cuộn chỉ còn toàn tấm bị bỏ thì thôi
+  out.reels = d.reels.filter(r => couple(r.couple_id) && (used(r.id) || !had(r.id))).map(r => r.cover && !memory(r.cover) ? { ...r, cover: null } : r) // cuộn chỉ còn toàn tấm bị bỏ thì thôi
   const reel = has(out.reels); out.reel_items = out.reel_items.filter(r => reel(r.reel_id))
   out.notes = d.notes.filter(r => memory(r.memory_id) && member(r.author))
   out.letters = d.letters.filter(l => l.sealed_at && couple(l.couple_id) && !broken.has(l.id))
+  out.comments = d.comments.filter(r => memory(r.memory_id) && member(r.author))
+  out.marks = d.marks.filter(r => memory(r.memory_id) && member(r.author))
   const letter = has(out.letters)
   // Bản sao trước khi có letter_views: theo đúng quy tắc của migration, coi như người viết đã mở
   out.letter_views = (old.letter_views ?? d.letters.filter(l => l.opened_at).map(l => ({ letter_id: l.id, user_id: l.author, opened_at: l.opened_at }))).filter(r => letter(r.letter_id) && member(r.user_id))
@@ -61,7 +63,7 @@ function choose(broken = new Set()) {
   out.roll_views = d.roll_views.filter(r => roll(r.roll_id))
   const left = {
     'tấm đang tải dở': d.memories.filter(m => !ready(m)).length, 'tấm đang xóa hẳn': d.memories.filter(m => ready(m) && m.purging_at).length, 'thư chưa niêm phong': d.letters.filter(l => !l.sealed_at).length,
-    'tấm hoặc thư có tệp hỏng': broken.size, 'ghi chú của tấm không nạp': d.notes.length - out.notes.length, 'chỗ trong cuộn của tấm không nạp': d.reel_items.length - out.reel_items.length, 'cuộn chỉ còn tấm không nạp': d.reels.length - out.reels.length,
+    'tấm hoặc thư có tệp hỏng': broken.size, 'ghi chú của tấm không nạp': d.notes.length - out.notes.length, 'bình luận và dấu của tấm không nạp': d.comments.length + d.marks.length - out.comments.length - out.marks.length, 'chỗ trong cuộn của tấm không nạp': d.reel_items.length - out.reel_items.length, 'cuộn chỉ còn tấm không nạp': d.reels.length - out.reels.length,
   }
   return { out, left: Object.entries(left).filter(e => e[1]) }
 }
@@ -82,7 +84,7 @@ await pool(out.memories.filter(m => !broken.has(m.id)), async (m) => {
 })
 
 /* ---------- báo cáo ---------- */
-const NAMES = { couples: 'kho', members: 'người', memories: 'ảnh và video', reels: 'cuộn', notes: 'ghi chú', letters: 'thư', letter_drafts: 'thư nháp', rolls: 'cuộn chờ tráng' }
+const NAMES = { couples: 'kho', members: 'người', memories: 'ảnh và video', reels: 'cuộn', notes: 'ghi chú', comments: 'bình luận', marks: 'dấu bút sáp', letters: 'thư', letter_drafts: 'thư nháp', rolls: 'cuộn chờ tráng' }
 console.log(`${write ? 'Nạp' : 'Sẽ nạp'}: ${Object.entries(NAMES).map(([t, n]) => `${out[t].length} ${n}`).join(', ')}.`)
 if (left.length) console.log(`Không nạp: ${left.map(([k, n]) => `${n} ${k}`).join(', ')}.`)
 const films = out.memories.filter(m => redo.has(m.id) && m.kind === 'video').length

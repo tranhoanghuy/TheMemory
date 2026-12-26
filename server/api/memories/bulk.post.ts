@@ -8,7 +8,7 @@ const Body = z.discriminatedUnion('do', [
   z.object({ do: z.literal('date'), ids, date: z.iso.date().refine(d => d >= '1900-01-01') }),
   z.object({ do: z.literal('back'), was: z.object({
     items: z.array(z.object({ id: z.uuid(), reel: z.uuid().nullable(), place: z.string().max(120).nullable(), place_from: z.enum(['gps', 'user']).nullable(), taken_at: z.string().max(40).nullable(), taken_from: z.string().max(20).nullable() })).min(1).max(500),
-    reels: z.array(z.object({ id: z.uuid(), kind: z.enum(['auto', 'undated']), title: z.string().max(80).nullable(), pinned: z.boolean(), by_hand: z.boolean() })).max(501),
+    reels: z.array(z.object({ id: z.uuid(), kind: z.enum(['auto', 'undated']), title: z.string().max(80).nullable(), pinned: z.boolean(), by_hand: z.boolean(), cover: z.uuid().nullable().optional() })).max(501),
   }) }),
   z.object({ do: z.literal('recall'), ids, recall: z.boolean() }),
   z.object({ do: z.literal('move'), ids, reel: z.uuid().optional(), title: z.string().trim().max(80).optional() }),
