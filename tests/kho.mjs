@@ -47,7 +47,7 @@ await btn(p, 'Yêu thích').first().click(); await p.getByText('1 tấm khớp b
 await p.keyboard.press('/'); ok('phím / để tìm', await p.evaluate(() => document.activeElement?.classList.contains('find'))); await p.waitForTimeout(600)
 await btn(p, 'Chọn nhiều').click(); await p.locator('.tile').nth(0).click(); await p.locator('.tile').nth(11).click({ modifiers: ['Shift'] })
 ok('Shift để chọn một dải', (await p.locator('.acts strong').innerText()) === 'Đã chọn 12 tấm'); await shot(p, 'kho-chon')
-await btn(p, 'Sửa ngày, nơi chụp').click(); await p.locator('#many-place').fill('Đại Nội'); await btn(p, 'Lưu nơi chụp').click(); await p.getByText('Đã sửa nơi chụp của 12 tấm').waitFor(); await p.waitForTimeout(900)
+await btn(p, 'Việc khác').click(); await btn(p, 'Sửa ngày, nơi chụp').click(); await p.locator('#many-place').fill('Đại Nội'); await btn(p, 'Lưu nơi chụp').click(); await p.getByText('Đã sửa nơi chụp của 12 tấm').waitFor(); await p.waitForTimeout(900)
 ok('sửa nơi chụp nhiều tấm', (await p.locator('.tile').first().getAttribute('aria-label')).includes('Đại Nội'))
 await btn(p, 'Chọn nhiều').click(); await p.locator('.tile').nth(0).click(); await p.locator('.tile').nth(1).click(); await btn(p, 'Chuyển cuộn').click(); await p.waitForTimeout(200); await shot(p, 'kho-chuyen'); await p.locator('#new-reel').fill('Sáng đầu tiên'); await btn(p, 'Mở cuộn mới').click()
 await p.getByRole('heading', { name: 'Sáng đầu tiên' }).waitFor(); ok('chuyển sang cuộn mới', await p.locator('.rolls section').count() === 3)

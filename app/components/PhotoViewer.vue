@@ -283,13 +283,13 @@ defineExpose({ open, close: () => close() })
         <template v-if="item.notes.some(n => n.by === who)">
           <h3>{{ names[who] }}</h3>
           <p :tabindex="item.notes.find(n => n.by === who)!.text.length > 300 ? 0 : undefined">{{ item.notes.find(n => n.by === who)!.text }}</p>
+          <button v-if="who === me" type="button" class="btn write" @click="emit('note', item)">Sửa ghi chú</button>
         </template>
-        <button v-if="who === me" type="button" class="btn write" @click="emit('note', item)">{{ item.notes.some(n => n.by === who) ? 'Sửa ghi chú' : 'Viết ghi chú' }}</button>
       </section>
       <div class="info fade">
         <h2>{{ longDate(item.date) }}</h2>
         <p v-if="item.place || me !== undefined" class="where">{{ item.place ?? 'Chưa rõ nơi chụp' }}<template v-if="!item.notes.length">. Chưa ai viết gì cho tấm này.</template></p>
-        <button v-if="me !== undefined" type="button" class="btn fix" @click="emit('edit', item)">Sửa ngày, nơi chụp</button>
+        <div v-if="me !== undefined" class="fix"><button v-if="!item.notes.some(n => n.by === me)" type="button" class="btn" @click="emit('note', item)">Viết ghi chú</button><button type="button" class="btn" @click="emit('edit', item)">Sửa ngày, nơi chụp</button></div>
         <p v-if="item.film">Đây là vài khung hình từ một video. Người gửi chỉ chia sẻ hình, không kèm video.</p>
         <p v-if="item.credit" class="credit">Ảnh mẫu: <a :href="item.credit.url" target="_blank" rel="noreferrer">{{ item.credit.author }}, Unsplash</a></p>
       </div>
@@ -304,7 +304,7 @@ defineExpose({ open, close: () => close() })
     </template>
   </dialog>
   <SheetDialog v-if="me !== undefined" ref="others" title="Việc khác">
-    <div v-if="item" class="others" @click="others?.close()">
+    <div v-if="item" class="others" @click.capture="others?.close()">
       <button type="button" class="btn" @click="emit('share', item)">Chia sẻ tấm này</button>
       <a class="btn" :href="`/api/memories/${item.id}/original`" download>Tải {{ item.video ? 'video' : 'ảnh' }} gốc</a>
       <button type="button" class="btn" @click="emit('remove', item)">Xóa tấm này</button>
@@ -344,8 +344,8 @@ defineExpose({ open, close: () => close() })
 .note h3 { font: var(--text-label); margin-bottom: 10px; }
 .note p { font: var(--text-note); overflow-wrap: anywhere; }
 .info { grid-area: 3 / 2; padding-top: 18px; }
-  .info { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; align-content: start; }
-.info > * { grid-column: 1; } .fix { grid-area: 1 / 2 / 3 / 3 !important; align-self: center; }
+  .info { display: grid; grid-template-columns: minmax(0, max-content) auto; justify-content: center; gap: 0 32px; align-content: start; }
+.info > * { grid-column: 1; } .fix { grid-area: 1 / 2 / 3 / 3 !important; align-self: center; display: flex; gap: 8px; } @media (min-width: 1024px) and (max-width: 1279px) { .info { grid-column: 1 / 4; } }
 .info p { color: var(--ink-soft); }
 .credit { font: var(--text-small); } .credit a { text-decoration: underline; text-underline-offset: 3px; }
 .film { grid-area: 4 / 1 / 5 / 4; margin: 0 -48px; --mm: 3px; background: var(--film); height: var(--film-h); }
@@ -369,6 +369,7 @@ defineExpose({ open, close: () => close() })
   .bar { justify-self: stretch; justify-content: space-between; } .step { grid-area: 3 / 1; justify-self: stretch; justify-content: space-between; padding: 10px 12px 0; } .bar .btn { padding: 0 10px; } .like svg { display: none; } .like[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--wax); }
   .stage, .film-play { grid-area: 2 / 1; }
   .words { grid-area: 4 / 1; display: flex; flex-direction: column; min-height: 0; max-height: 46dvh; overflow-y: auto; overscroll-behavior: contain; position: relative; z-index: 2; }
+  .info { grid-template-columns: minmax(0, 1fr); } .fix { grid-area: auto / 1 / auto / 2 !important; margin-top: 10px; flex-wrap: wrap; }
   .words > * { flex: none; } .info { order: -1; padding: 14px 16px 0; }
   .note { padding: 14px 16px 0; align-self: stretch; max-height: none; } .note > p { overflow: visible; } .note:empty { display: none; }
   .note h3 { margin-bottom: 2px; } .note p { font-size: 1.1875rem; line-height: 1.4; }

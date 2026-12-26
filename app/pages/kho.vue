@@ -7,7 +7,7 @@ const route = useRoute(), router = useRouter(), api = useApi(), me = useMe()
 const { arrivals } = useUploads()
 const viewer = useTemplateRef<InstanceType<typeof PhotoViewer>>('viewer'), edit = useTemplateRef<InstanceType<typeof MemoryEdit>>('edit')
 const notice = useTemplateRef<InstanceType<typeof UndoNotice>>('notice'), gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
-const moveSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('moveSheet'), placeSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('placeSheet'), shareSheet = useTemplateRef<InstanceType<typeof ShareSheet>>('shareSheet')
+const moveSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('moveSheet'), placeSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('placeSheet'), restSheet = useTemplateRef<InstanceType<typeof SheetDialog>>('restSheet'), shareSheet = useTemplateRef<InstanceType<typeof ShareSheet>>('shareSheet')
 const sections = new Map<string, InstanceType<typeof ReelSection>>()
 function keepSection(id: string, el: unknown) { if (el) sections.set(id, el as InstanceType<typeof ReelSection>); else sections.delete(id) }
 const names = computed(() => [0, 1].map(s => me.value?.people?.find(p => p.slot === s)?.name ?? 'Người ấy'))
@@ -183,20 +183,19 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
 <template>
   <main class="kho" :style="{ '--tile-h': `${rowH}px` }">
     <header class="top">
-      <NuxtLink to="/" class="btn desk-only">Bàn sáng</NuxtLink>
       <input v-model="typed" type="search" class="field find" placeholder="Tìm nơi chụp, ghi chú, tháng 3 2024" aria-label="Tìm trong kho phim" enterkeyhint="search">
       <select v-if="reels && reels.length > 1 && !filtering" class="field jump desk-only" aria-label="Tới cuộn" @change="jump">
         <option value="">Tới cuộn</option>
         <optgroup v-for="[y, rs] in years" :key="y" :label="y"><option v-for="r in rs" :key="r.id" :value="r.id">{{ reelTitle(r) }}, {{ countOf(r) }}</option></optgroup>
       </select>
       <button type="button" class="btn" :aria-pressed="picking" @click="picking ? stop() : picking = true">Chọn nhiều</button>
-      <button type="button" class="btn main desk-only" @click="gate?.pick()">Thêm ảnh</button>
     </header>
     <TimeRail v-if="list.length > 1" :reels="list" />
 
     <div ref="page" class="rolls">
       <h1 class="sr-only">Kho phim</h1>
-      <div v-if="reels?.length" class="sift" :class="{ all: sifting }" role="group" aria-label="Lọc">
+      <div v-if="reels?.length" class="tools">
+      <div class="sift" :class="{ all: sifting }" role="group" aria-label="Lọc">
         <button type="button" class="btn only-phone" :aria-expanded="sifting" @click="sifting = !sifting">{{ sifting ? 'Thu bộ lọc' : inSift ? `Lọc, ${inSift}` : 'Lọc' }}</button>
         <select v-model="year" class="field" aria-label="Năm"><option value="">Mọi năm</option><option v-for="y in allYears" :key="y" :value="y">{{ y }}</option></select>
         <select v-model="kind" class="field" aria-label="Loại"><option value="">Ảnh và video</option><option value="photo">Chỉ ảnh</option><option value="video">Chỉ video</option></select>
@@ -204,7 +203,8 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
         <button type="button" class="btn always" :aria-pressed="fav" @click="fav = !fav">Yêu thích</button>
         <button type="button" class="btn" :aria-pressed="bare" @click="bare = !bare">Chưa có ghi chú</button>
       </div>
-      <label v-if="reels?.length" class="dense" :class="{ all: sifting }">Thưa <input v-model.number="dense" type="range" min="1" max="4" aria-label="Mật độ lưới, từ thưa đến dày"> Dày</label>
+      <label class="dense" :class="{ all: sifting }">Thưa <input v-model.number="dense" type="range" min="1" max="4" aria-label="Mật độ lưới, từ thưa đến dày"> Dày</label>
+      </div>
       <p class="seek" role="status"><span v-if="searching">Đang tìm</span></p>
       <div v-if="error" class="none"><p>{{ say(error) }}</p><button type="button" class="btn" @click="refresh()">Tải lại</button></div>
       <template v-else-if="filtering">
@@ -228,14 +228,20 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
 
     <div v-if="picking" class="acts" role="toolbar" aria-label="Việc với các tấm đã chọn">
       <strong role="status">{{ picked.size ? `Đã chọn ${picked.size} tấm` : 'Bấm vào tấm để chọn' }}</strong>
-      <button type="button" class="btn" :disabled="!picked.size || busy" @click="moveSheet?.open()">Chuyển cuộn</button>
-      <button type="button" class="btn" :disabled="!picked.size || busy" @click="placeSheet?.open()">Sửa ngày, nơi chụp</button>
-      <button type="button" class="btn" :disabled="!picked.size || busy" @click="download">Tải ảnh gốc</button>
-      <button type="button" class="btn" :disabled="!picked.size || busy" @click="share">Chia sẻ</button>
-      <button type="button" class="btn" :disabled="!picked.size || busy" @click="hush">Đừng gợi lại</button>
-      <button type="button" class="btn" :disabled="!picked.size || busy" @click="removeMany">Xóa {{ picked.size || '' }} tấm</button>
       <button type="button" class="btn" @click="stop">Thôi chọn</button>
+      <button type="button" class="btn rest" :disabled="!picked.size || busy" @click="restSheet?.open()">Việc khác</button><i aria-hidden="true" />
+      <button type="button" class="btn" :disabled="!picked.size || busy" @click="moveSheet?.open()">Chuyển cuộn</button>
+      <button type="button" class="btn" :disabled="!picked.size || busy" @click="share">Chia sẻ</button>
+      <button type="button" class="btn" :disabled="!picked.size || busy" @click="removeMany">Xóa {{ picked.size || '' }} tấm</button>
     </div>
+    <SheetDialog ref="restSheet" :title="`Việc khác với ${picked.size} tấm`">
+      <!-- Đóng trước khi mở hộp kế tiếp, để đóng hộp đó thì tiêu điểm về nút Việc khác -->
+      <div class="others" @click.capture="restSheet?.close()">
+        <button type="button" class="btn" :disabled="busy" @click="placeSheet?.open()">Sửa ngày, nơi chụp</button>
+        <button type="button" class="btn" :disabled="busy" @click="download">Tải ảnh gốc</button>
+        <button type="button" class="btn" :disabled="busy" @click="hush">Đừng gợi lại</button>
+      </div>
+    </SheetDialog>
 
     <SheetDialog ref="moveSheet" title="Chuyển sang cuộn khác">
       <form @submit.prevent="move()"><label for="new-reel">Cuộn mới</label><div class="row"><input id="new-reel" v-model="title" class="field" maxlength="40" required placeholder="Huế, mùa sen" autocomplete="off"><button class="btn main" :disabled="busy">Mở cuộn mới</button></div></form>
@@ -252,33 +258,36 @@ const list = computed(() => filtering.value ? [] : reels.value ?? [])
     <PhotoViewer ref="viewer" :items="items" :names="names" :me="me?.slot" back="Về kho" :origin="origin" @note="edit?.open($event, 'note')" @edit="edit?.open($event, 'info')" @like="like" @share="shareSheet?.open([$event.id])" @remove="remove" @lifted="lifted = $event" @closed="closed" />
     <MemoryEdit ref="edit" @saved="saved" @remove="remove" />
     <UploadGate ref="gate" /><UploadTray @see="router.push({ path: '/', query: { cuon: $event } })" /><UndoNotice ref="notice" /><ShareSheet ref="shareSheet" />
-    <PhoneNav @add="gate?.pick()" />
+    <MainNav :calm="!reels?.length" @add="gate?.pick()" />
   </main>
 </template>
 
 <style scoped>
-.kho { min-height: 100dvh; background: var(--glass); }
-.top { position: sticky; top: 0; z-index: var(--z-nav); display: flex; gap: 8px; align-items: center; padding: calc(12px + env(safe-area-inset-top)) var(--gutter) 12px; background: var(--glass); border-bottom: 1px solid var(--rule); }
+.kho { min-height: 100dvh; padding-top: var(--bar); background: var(--glass); }
+.top { position: sticky; top: var(--bar); z-index: var(--z-nav); display: flex; gap: 8px; align-items: center; padding: 12px var(--gutter); background: var(--glass); border-bottom: 1px solid var(--rule); }
 .find { flex: 1; min-width: 0; min-height: 44px; padding: 8px 12px; } .jump { width: 190px; min-height: 44px; padding: 8px; font: var(--text-label); }
 .rolls { padding: 0; margin: 20px max(var(--gutter), 52px) 140px var(--gutter); }
-.sift { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px; margin: -4px; } .sift .btn { flex: none; } .sift .field { width: auto; flex: none; min-height: 44px; padding: 8px 10px; font: var(--text-label); }
-.dense { display: flex; gap: 10px; align-items: center; justify-content: flex-end; margin: 0 0 8px; min-height: 44px; font: var(--text-small); } .dense input { width: 130px; height: 44px; accent-color: var(--ink); }
+.tools { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 24px; margin-bottom: 44px; }
+.sift { min-width: 0; display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding: 4px; margin: -4px; } .sift .btn { flex: none; } .sift .field { width: auto; flex: none; min-height: 44px; padding: 8px 10px; font: var(--text-label); }
+.dense { display: flex; gap: 10px; align-items: center; margin: 0 0 0 auto; min-height: 44px; font: var(--text-small); } .dense input { width: 130px; height: 44px; accent-color: var(--ink); }
 .seek span { position: fixed; left: 50%; top: 40%; transform: translateX(-50%); z-index: var(--z-nav); padding: 10px 16px; background: var(--ink); color: var(--glass); font: var(--text-label); border-radius: var(--radius-control); animation: late 1ms 300ms backwards; } @keyframes late { from { visibility: hidden; } }
 .name { min-height: 44px; border: 0; padding: 0; background: none; color: var(--ink); font: var(--text-label); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .only-phone { display: none; }
-@media (max-width: 760px) { .only-phone { display: inline-flex; } .sift { flex-wrap: wrap; margin-bottom: 14px; } .sift:not(.all) > :not(.only-phone, .always), .dense:not(.all) { display: none; } }
-section { margin-bottom: 44px; scroll-margin-top: 84px; }
+@media (max-width: 760px) { .only-phone { display: inline-flex; } .sift { flex-wrap: wrap; } .sift:not(.all) > :not(.only-phone, .always), .dense:not(.all) { display: none; } }
+section { margin-bottom: 44px; scroll-margin-top: calc(84px + var(--bar)); }
 .head { display: flex; justify-content: space-between; align-items: end; gap: 16px; margin-bottom: 12px; } h2 { font: var(--text-title); font-stretch: var(--wdth-title); overflow-wrap: anywhere; }
 .rolls > h2 { margin-bottom: 16px; }
 .soft { color: var(--ink-soft); font: var(--text-small); }
 .none { padding: 12vh 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; }
+.rest { margin-left: auto; }
 .acts { position: fixed; left: 0; right: 0; bottom: 0; z-index: var(--z-sheet); display: flex; gap: 8px; align-items: center; padding: 10px var(--gutter) calc(10px + env(safe-area-inset-bottom)); background: var(--glass); border-top: 1px solid var(--rule-control); }
-.acts strong { font: var(--text-label); margin-right: auto; font-variant-numeric: tabular-nums; }
+.others { display: grid; gap: 8px; }
+.acts strong { font: var(--text-label); margin-right: 8px; font-variant-numeric: tabular-nums; }
 .day { padding-bottom: 20px; border-bottom: 1px solid var(--rule); } h3 { font: var(--text-label); margin: 24px 0 8px; } .row { display: flex; gap: 8px; flex-wrap: wrap; } .row .field { flex: 1 1 200px; } .save { margin-top: 16px; }
 .targets .btn { width: 100%; justify-content: space-between; margin-bottom: 6px; white-space: normal; text-align: left; gap: 12px; } .targets span { font: var(--text-small); color: var(--ink-soft); }
 @media (max-width: 760px) {
-  .top { padding-inline: 12px; } .top .btn { padding: 0 12px; }
+  .top { padding: calc(12px + env(safe-area-inset-top)) 12px 12px; } .top .btn { padding: 0 12px; }
   .rolls { margin-inline: 12px 48px; }
-  .acts { flex-wrap: wrap; padding-inline: 12px; } .acts strong { flex: 1 0 100%; } .acts .btn { padding: 0 10px; flex: 1 0 auto; }
+  .acts { flex-wrap: wrap; padding-inline: 12px; } .acts strong { flex: 1 1 0; min-width: 0; margin: 0; } .acts i { flex: 0 0 100%; } .acts .btn { padding: 0 10px; } .acts i ~ .btn { flex: 1 0 auto; }
 }
 </style>

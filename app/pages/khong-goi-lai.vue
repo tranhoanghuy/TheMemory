@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { UndoNotice } from '#components'
+import type { UndoNotice, UploadGate } from '#components'
 import type { Memory } from '#shared/types/api'
 
 useHead({ title: 'Những tấm không gợi lại' })
@@ -34,11 +34,12 @@ const wake = (all: boolean) => doing(async () => {
   picked.value = new Set(); await refresh()
   notice.value?.show(`Sẽ gợi lại ${r.count} tấm cho cả hai người`, r.ids.length ? () => void doing(async () => { await recallMany(r.ids, false); await refresh(); notice.value?.show('Đã thôi gợi lại như cũ') }) : undefined)
 })
+const gate = useTemplateRef<InstanceType<typeof UploadGate>>('gate')
 </script>
 
 <template>
-  <main class="bin" :style="{ '--tile-h': `${rowH}px` }">
-    <NuxtLink to="/settings" class="btn">Cài đặt</NuxtLink>
+  <main class="bin page" :style="{ '--tile-h': `${rowH}px` }">
+    <NuxtLink to="/settings#anh-va-du-lieu" class="link">Về Cài đặt</NuxtLink>
     <h1>Những tấm không gợi lại</h1>
     <div class="soft">
       <p>Các tấm này không hiện trong Ngày này năm xưa, với cả hai người. Ảnh vẫn ở trong kho, và vẫn nằm trên bàn khi cuộn của nó được bày vì lý do khác.</p>
@@ -54,10 +55,12 @@ const wake = (all: boolean) => doing(async () => {
     <div ref="page"><ContactSheet :items="items" :cols="cols" picking :picked="picked" :notes="years" @pick="toggle" /></div>
     <div v-if="data && data.total > items.length" class="next"><p>Đang hiện {{ items.length }} trên {{ data.total }} tấm.</p><button type="button" class="btn" :disabled="busy" @click="more">Xem thêm</button></div>
     <UndoNotice ref="notice" />
+    <UploadGate ref="gate" /><UploadTray @see="navigateTo({ path: '/', query: { cuon: $event } })" />
+    <MainNav @add="gate?.pick()" />
   </main>
 </template>
 
 <style scoped>
-.bin { min-height: 100dvh; background: var(--glass); padding: calc(16px + env(safe-area-inset-top)) var(--gutter) 60px; }
-h1 { margin: 28px 0 4px; } .soft { color: var(--ink-soft); margin-bottom: 16px; max-width: 68ch; } .soft p + p { margin-top: 6px; } .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; min-height: 44px; } .next { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.bin { background: var(--glass); }
+h1 { margin: 8px 0 4px; } .soft { color: var(--ink-soft); margin-bottom: 16px; max-width: 68ch; } .soft p + p { margin-top: 6px; } .acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 16px; min-height: 44px; } .next { margin-top: 20px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 </style>

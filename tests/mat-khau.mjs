@@ -84,9 +84,9 @@ ok('thư chưa tới ngày vẫn khóa', (await call(b, 'GET', `/api/letters/${l
 
 /* Đổi mật khẩu trong Cài đặt */
 await login(a, E, second); await login(a2, E, second); const tok2 = await tokenIn(a2), third = 'cau-thu-ba-cho-chac'
-await a.goto(`${U}/settings`); await a.waitForLoadState('networkidle'); await a.getByLabel('Mật khẩu hiện tại').fill('sai-mat-khau'); await a.getByLabel('Mật khẩu mới').fill(third); const go = a.getByRole('button', { name: 'Đổi mật khẩu' }); await go.tap(); await a.getByText('Mật khẩu hiện tại chưa đúng').waitFor()
+await a.goto(`${U}/settings`); await a.waitForLoadState('networkidle'); await a.getByRole('button', { name: 'Đổi mật khẩu' }).tap(); await a.getByLabel('Mật khẩu hiện tại').fill('sai-mat-khau'); await a.getByLabel('Mật khẩu mới').fill(third); const go = a.getByRole('button', { name: 'Lưu mật khẩu mới' }); await go.tap(); await a.getByText('Mật khẩu hiện tại chưa đúng').waitFor()
 ok('sai mật khẩu hiện tại thì không đổi, không bị đăng xuất', (await call(a, 'GET', '/api/me')).data.signedIn && (await call(a2, 'GET', '/api/me')).data.signedIn)
-await a.getByLabel('Mật khẩu hiện tại').fill(second); await go.tap(); await a.getByText('Đã đổi mật khẩu').waitFor(); await go.scrollIntoViewIfNeeded(); if (OUT) await a.screenshot({ path: `${OUT}/cai-dat.png` })
+await a.getByLabel('Mật khẩu hiện tại').fill(second); await go.tap(); await a.getByText('Đã đổi mật khẩu').waitFor(); await a.getByText('Đã đổi mật khẩu').scrollIntoViewIfNeeded(); if (OUT) await a.screenshot({ path: `${OUT}/cai-dat.png` })
 ok('đổi xong: máy này ở lại, máy kia bị chặn', (await call(a, 'GET', '/api/me')).data.signedIn && (await call(a2, 'GET', '/api/memories')).status === 401 && !(await sees(tok2)).members)
 { // máy đã bị cắt bấm Đăng xuất mọi thiết bị thì không được báo là xong
   const r = await call(a2, 'POST', '/api/auth/logout-all', {}); ok('máy đã bị cắt không báo xong khi chưa cắt được máy nào', r.status === 401 && (await call(a, 'GET', '/api/me')).data.signedIn === true, r)

@@ -69,7 +69,7 @@ try {
   ok('gửi sai thì từ chối', (await call(p, 'POST', `/api/reels/${reel}/recall`, {})).status === 422 && (await bulk(p, Array(501).fill(one), false)).status === 422)
 
   /* Giao diện: ẩn cả cuộn từ lời gợi, trên điện thoại */
-  await q.goto(U); await btn(q, 'Xem lại tấm này').tap(); await q.waitForTimeout(500); await shot(q, 'm-goi'); await btn(q, 'Đừng gợi lại cả cuộn').tap()
+  await q.goto(U); await btn(q, 'Xem lại tấm này').tap(); await q.waitForTimeout(500); await btn(q, 'Không muốn được gợi lại').tap(); await shot(q, 'm-goi'); await btn(q, 'Đừng gợi lại cả cuộn').tap()
   await q.getByText(`Sẽ không gợi lại ${N} tấm cho cả hai người. Bỏ qua 4 tấm chờ tráng`).waitFor({ timeout: 8000 }); await shot(q, 'm-goi-xong'); ok('ẩn cả cuộn từ lời gợi, nói rõ cho cả hai và số tấm bỏ qua', await recall() === null)
   await q.getByRole('button', { name: /Hoàn tác/ }).tap(); await q.getByText('Đã gợi lại như cũ').waitFor(); ok('hoàn tác từ lời báo', (await hidden(p)).total === 1)
   /* Từ ngăn các cuộn, trên máy tính */
@@ -83,7 +83,7 @@ try {
   await q.setViewportSize({ width: 360, height: 740 }); await q.waitForTimeout(300); await shot(q, 'm360-trang'); ok('360px không tràn', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
   await btn(q, `Gợi lại cả ${N + 1} tấm`).tap(); await q.getByText('Chưa có tấm nào.').waitFor({ timeout: 15000 }); await shot(q, 'm360-trong'); ok('bật lại cả nhóm, kể cả tấm chưa hiện trên trang', (await hidden(p)).total === 0 && (await recall())?.years === 3)
   /* Kho phim: các tấm đang chọn */
-  await p.goto(`${U}/kho`); await p.locator('.tile').first().waitFor(); await btn(p, 'Chọn nhiều').click(); await p.locator('.tile').nth(0).click(); await p.locator('.tile').nth(1).click(); await p.waitForTimeout(300); await shot(p, 'kho-chon'); await btn(p, 'Đừng gợi lại').click(); await p.getByText('Sẽ không gợi lại 2 tấm cho cả hai người').waitFor(); ok('ẩn các tấm đang chọn trong Kho phim', (await hidden(p)).total === 2)
+  await p.goto(`${U}/kho`); await p.locator('.tile').first().waitFor(); await btn(p, 'Chọn nhiều').click(); await p.locator('.tile').nth(0).click(); await p.locator('.tile').nth(1).click(); await p.waitForTimeout(300); await shot(p, 'kho-chon'); await btn(p, 'Việc khác').click(); await btn(p, 'Đừng gợi lại').click(); await p.getByText('Sẽ không gợi lại 2 tấm cho cả hai người').waitFor(); ok('ẩn các tấm đang chọn trong Kho phim', (await hidden(p)).total === 2)
   await q.goto(`${U}/kho`); await q.locator('.tile').first().waitFor(); await btn(q, 'Chọn nhiều').tap(); await q.locator('.tile').nth(0).tap(); await q.waitForTimeout(300); await shot(q, 'm360-kho-chon'); ok('thanh việc ở 360px không tràn', await q.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('.acts .btn')].every(e => e.getBoundingClientRect().right <= innerWidth + 1)))
   /* Cài đặt */
   await q.setViewportSize(phone.viewport); await q.goto(`${U}/settings`); await q.getByText('Có 2 tấm không được gợi lại').waitFor({ timeout: 8000 }); await q.getByRole('heading', { name: 'Những tấm không gợi lại' }).scrollIntoViewIfNeeded(); await shot(q, 'm-cai-dat'); await q.getByRole('link', { name: 'Xem những tấm này' }).tap(); await q.waitForURL('**/khong-goi-lai'); ok('có số tấm và lối vào từ Cài đặt', true)

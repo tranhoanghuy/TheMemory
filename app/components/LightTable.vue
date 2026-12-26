@@ -49,7 +49,7 @@ function measure() {
   const r = root.value!.getBoundingClientRect()
   if (!r.width) return
   const first = !ready.value, oldCols = cols.value
-  view.w = r.width; view.h = r.height; view.nav = document.querySelector<HTMLElement>('.phone-nav')?.offsetHeight ?? 0
+  view.w = r.width; view.h = r.height; view.nav = document.querySelector<HTMLElement>('.main-nav')?.offsetHeight ?? 0
   cols.value = view.w < 760 ? 2 : view.w < 1180 || props.items.length <= 8 ? 4 : 6
   mm.value = view.w < 760 ? 3.3 : 4
   if (first || oldCols !== cols.value) {
@@ -85,6 +85,7 @@ function home(): Cam {
 function setCam(c: Cam) {
   cam = clampCam({ ...c, z: clamp(c.z, minZ(), maxZ) }, layout.value, view, pad())
   world.value!.style.transform = `translate3d(${cam.x}px,${cam.y}px,0) scale(${cam.z})`
+  world.value!.toggleAttribute('data-far', !big.value && 2.5 * mm.value * cam.z < 11) // thu nhỏ tới mức không đọc nổi thì bỏ dòng ngày, nơi chụp; kính lúp vẫn đọc được
   emit('zoom', cam.z)
   cull()
   wake()
@@ -530,6 +531,7 @@ defineExpose({
 .arranging:active, .arranging:active .slide { cursor: grabbing; }
 .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; transform: var(--at, none); visibility: var(--seen, hidden); }
 .ready .world { visibility: visible; transition: opacity 180ms linear; } .waiting .world { opacity: .45; }
+.world[data-far] :deep(.aside) { display: none; }
 .title { position: absolute; pointer-events: none; }
 .title h1 { line-height: 46px; letter-spacing: 0; white-space: nowrap; }
 .title p + p { margin-top: 0; } .title h1 + p { margin-top: 8px; }
