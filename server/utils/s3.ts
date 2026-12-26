@@ -61,9 +61,30 @@ export async function signDownload(key: string, name: string) {
   return (await aws().sign(url(key, { 'X-Amz-Expires': '300', 'response-content-disposition': disposition }), { method: 'GET', aws: { signQuery: true } })).url
 }
 export const getRange = async (key: string, from: number, to: number) => Buffer.from(await (await call(key, { headers: { range: `bytes=${from}-${to}` } })).arrayBuffer())
-/** Trong các tệp này, tệp nào không có trên kho. Chỉ tính là mất khi kho trả lời rõ NoSuchKey; mọi lỗi khác (kho hỏng, sai tên kho, mạng đứt) thì ném lỗi. */
+const LIST_FROM = 200
+/** Đọc danh sách tệp của kho, 1000 tên mỗi lượt. Mã ảnh là số ngẫu nhiên nên chia theo chữ đầu để đọc song song. */
+async function present(keys: string[]) {
+  const have = new Set<string>(), left = [...new Set(keys.map(k => k.slice(0, k.indexOf('/') + 2)))]
+  const work = async () => {
+    for (let prefix = left.pop(); prefix; prefix = left.pop()) {
+      for (let token = ''; ;) {
+        const xml = await (await call('', {}, { 'list-type': '2', prefix, 'max-keys': '1000', ...(token ? { 'continuation-token': token } : {}) })).text()
+        for (const m of xml.matchAll(/<Key>([^<]*)<\/Key>/g)) have.add(m[1]!)
+        token = tag(xml, 'IsTruncated') === 'true' ? (tag(xml, 'NextContinuationToken') ?? '').replaceAll('&amp;', '&') : ''
+        if (!token) break
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: 8 }, work))
+  return have
+}
+/** Trong các tệp này, tệp nào không có trên kho. Nhiều tệp thì đọc danh sách trước, chỉ hỏi riêng những tệp vắng mặt. Chỉ tính là mất khi kho trả lời rõ NoSuchKey; mọi lỗi khác (kho hỏng, sai tên kho, mạng đứt) thì ném lỗi. */
 export async function absent(keys: string[]) {
   const lost = new Set<string>(), left = [...keys]
+  if (keys.length > LIST_FROM) {
+    const have = await present(keys).catch(() => null) // kho không cho đọc danh sách thì hỏi từng tệp như cũ
+    if (have) left.splice(0, left.length, ...keys.filter(k => !have.has(k)))
+  }
   const work = async () => {
     for (let k = left.pop(); k; k = left.pop()) {
       try { await getRange(k, 0, 0) }
